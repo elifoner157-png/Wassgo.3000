@@ -1,9 +1,16 @@
 """Apply the user-provided WassGo emblem to generated Android resources."""
 from pathlib import Path
-import base64, io, re
+import base64, io, re, json
 from PIL import Image
 from xml.etree import ElementTree as ET
 root=Path('android/app/src/main/res')
+frames=json.loads(Path('branding/holograms.json').read_text())
+out=Path('www/holograms');out.mkdir(parents=True,exist_ok=True)
+for i,frame in enumerate(frames):
+    raw=base64.b64decode(frame,validate=True)
+    Image.open(io.BytesIO(raw)).verify()
+    (out/f'cat-{i}.webp').write_bytes(raw)
+
 img=Image.open(io.BytesIO(base64.b64decode(Path('branding/logo.webp.b64').read_text(),validate=True))).convert('RGB')
 bg='#202124'
 def centered(size, fraction):
@@ -46,6 +53,6 @@ for path in root.glob('values*/styles.xml'):
     if changed: tree.write(path,encoding='unicode')
 gradle=Path('android/app/build.gradle')
 s=gradle.read_text()
-s=re.sub(r'(?m)^(\s*versionCode\s+)1\b',r'\g<1>4',s)
-s=re.sub(r'(?m)^(\s*versionName\s+)"1\.0"',r'\g<1>"4.0"',s)
+s=re.sub(r'(?m)^(\s*versionCode\s+)1\b',r'\g<1>5',s)
+s=re.sub(r'(?m)^(\s*versionName\s+)"1\.0"',r'\g<1>"5.0"',s)
 gradle.write_text(s)
