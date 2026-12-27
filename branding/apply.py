@@ -1,0 +1,51 @@
+"""Apply the user-provided WassGo emblem to generated Android resources."""
+from pathlib import Path
+import base64, io, re
+from PIL import Image
+from xml.etree import ElementTree as ET
+root=Path('android/app/src/main/res')
+img=Image.open(io.BytesIO(base64.b64decode(Path('branding/logo.webp.b64').read_text(),validate=True))).convert('RGB')
+bg='#202124'
+def centered(size, fraction):
+    w,h=size
+    result=Image.new('RGB',size,bg)
+    edge=max(1,round(min(w,h)*fraction))
+    icon=img.resize((edge,edge),Image.Resampling.LANCZOS)
+    result.paste(icon,((w-edge)//2,(h-edge)//2))
+    return result
+for density,size,fg in [('mdpi',48,108),('hdpi',72,162),('xhdpi',96,216),('xxhdpi',144,324),('xxxhdpi',192,432)]:
+    folder=root/('mipmap-'+density);folder.mkdir(parents=True,exist_ok=True)
+    for name in ['ic_launcher','ic_launcher_round']:
+        img.resize((size,size),Image.Resampling.LANCZOS).save(folder/(name+'.png'))
+    centered((fg,fg),.62).save(folder/'ic_launcher_foreground.png')
+    for name in ['ic_launcher','ic_launcher_round','ic_launcher_foreground']:
+        (folder/(name+'.webp')).unlink(missing_ok=True)
+# Use a dedicated adaptive icon background and splash icon.
+values=root/'values';values.mkdir(parents=True,exist_ok=True)
+(values/'wassgo_brand.xml').write_text('<resources><color name="wassgo_icon_background">#202124</color></resources>')
+for folder in root.glob('mipmap-anydpi*'):
+    for name in ['ic_launcher.xml','ic_launcher_round.xml']:
+        path=folder/name
+        if path.exists():
+            path.write_text('<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/wassgo_icon_background"/><foreground android:drawable="@mipmap/ic_launcher_foreground"/></adaptive-icon>')
+for path in root.glob('drawable*/splash.png'):
+    with Image.open(path) as old: size=old.size
+    centered(size,.32).save(path)
+drawable=root/'drawable';drawable.mkdir(parents=True,exist_ok=True)
+centered((512,512),.58).save(drawable/'wassgo_splash.png')
+for path in root.glob('values*/styles.xml'):
+    tree=ET.parse(path)
+    changed=False
+    for style in tree.getroot().findall('style'):
+        if style.get('name')=='AppTheme.NoActionBarLaunch':
+            for key,value in {'windowSplashScreenBackground':'@color/wassgo_icon_background','windowSplashScreenAnimatedIcon':'@drawable/wassgo_splash'}.items():
+                if not style.get('parent','').startswith('Theme.SplashScreen'): continue
+                item=next((x for x in style.findall('item') if x.get('name')==key),None)
+                if item is None: item=ET.SubElement(style,'item',{'name':key})
+                item.text=value;changed=True
+    if changed: tree.write(path,encoding='unicode')
+gradle=Path('android/app/build.gradle')
+s=gradle.read_text()
+s=re.sub(r'(?m)^(\s*versionCode\s+)1\b',r'\g<1>4',s)
+s=re.sub(r'(?m)^(\s*versionName\s+)"1\.0"',r'\g<1>"4.0"',s)
+gradle.write_text(s)
