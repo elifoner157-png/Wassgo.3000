@@ -11,6 +11,12 @@ for i,frame in enumerate(frames):
     Image.open(io.BytesIO(raw)).verify()
     (out/f'cat-{i}.webp').write_bytes(raw)
 
+atlas=base64.b64decode(Path('branding/cat-v7.webp.b64').read_text(),validate=True)
+with Image.open(io.BytesIO(atlas)) as atlas_img:
+    assert atlas_img.width % 4 == 0 and atlas_img.height % 3 == 0
+    atlas_img.verify()
+(out/'cat-v7.webp').write_bytes(atlas)
+
 img=Image.open(io.BytesIO(base64.b64decode(Path('branding/logo.webp.b64').read_text(),validate=True))).convert('RGB')
 bg='#202124'
 def centered(size, fraction):
@@ -53,6 +59,6 @@ for path in root.glob('values*/styles.xml'):
     if changed: tree.write(path,encoding='unicode')
 gradle=Path('android/app/build.gradle')
 s=gradle.read_text()
-s=re.sub(r'(?m)^(\s*versionCode\s+)1\b',r'\g<1>6',s)
-s=re.sub(r'(?m)^(\s*versionName\s+)"1\.0"',r'\g<1>"6.0"',s)
+s=re.sub(r'(?m)^(\s*versionCode\s+)1\b',r'\g<1>7',s)
+s=re.sub(r'(?m)^(\s*versionName\s+)"1\.0"',r'\g<1>"7.0"',s)
 gradle.write_text(s)
