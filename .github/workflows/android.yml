@@ -40,6 +40,12 @@ jobs:
       - name: Configure Firebase
         run: cp google-services.json android/app/google-services.json
 
+      - name: Apply WassGo branding
+        run: |
+          python3 -m venv "$RUNNER_TEMP/wassgo-branding"
+          "$RUNNER_TEMP/wassgo-branding/bin/pip" install 'Pillow==11.3.0'
+          "$RUNNER_TEMP/wassgo-branding/bin/python" branding/apply.py
+
       - name: Sync application
         run: npx cap sync android
 
@@ -61,18 +67,18 @@ jobs:
             --ks-key-alias wassgo \
             --ks-pass env:KEYSTORE_PASSWORD \
             --key-pass env:KEYSTORE_PASSWORD \
-            --out WassGo-3000.apk \
+            --out WassGo.apk \
             android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Verify APK
         run: |
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs WassGo-3000.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs WassGo.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: WassGo-3000-APK
-          path: WassGo-3000.apk
+          name: WassGo-APK
+          path: WassGo.apk
 
       - name: Cleanup
         if: always()
