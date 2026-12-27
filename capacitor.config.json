@@ -1,0 +1,15 @@
+{
+  "appId": "com.wassgo.mobile",
+  "appName": "WassGo 3000",
+  "webDir": "www",
+  "backgroundColor": "#09090B",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#09090B"
+    }
+  }
+}
