@@ -59,6 +59,28 @@ for path in root.glob('values*/styles.xml'):
     if changed: tree.write(path,encoding='unicode')
 gradle=Path('android/app/build.gradle')
 s=gradle.read_text()
-s=re.sub(r'(?m)^(\s*versionCode\s+)1\b',r'\g<1>9',s)
-s=re.sub(r'(?m)^(\s*versionName\s+)"1\.0"',r'\g<1>"9.0"',s)
+s=re.sub(r'(?m)^(\s*versionCode\s+)1\b',r'\g<1>10',s)
+s=re.sub(r'(?m)^(\s*versionName\s+)"1\.0"',r'\g<1>"10.0"',s)
 gradle.write_text(s)
+
+# Explicit Android package visibility for voice engines and microphone recognition.
+manifest=Path('android/app/src/main/AndroidManifest.xml')
+ns='http://schemas.android.com/apk/res/android'
+ET.register_namespace('android',ns)
+tree=ET.parse(manifest)
+mroot=tree.getroot()
+queries=mroot.find('queries')
+if queries is None: queries=ET.SubElement(mroot,'queries')
+for action in ('android.intent.action.TTS_SERVICE','android.speech.RecognitionService'):
+    if not any(e.get('{'+ns+'}name')==action for e in queries.findall('intent/action')):
+        ET.SubElement(ET.SubElement(queries,'intent'),'action',{'{'+ns+'}name':action})
+if not any(e.get('{'+ns+'}name')=='android.permission.RECORD_AUDIO' for e in mroot.findall('uses-permission')):
+    ET.SubElement(mroot,'uses-permission',{'{'+ns+'}name':'android.permission.RECORD_AUDIO'})
+tree.write(manifest,encoding='unicode')
+# Make hardware volume buttons control media audio, without changing volume.
+activity=Path('android/app/src/main/java/com/wassgo/mobile/MainActivity.java')
+if activity.exists():
+    code=activity.read_text()
+    if 'onCreate(' not in code and 'extends BridgeActivity' in code:
+        code=code.replace('extends BridgeActivity {', 'extends BridgeActivity {\n    @Override public void onCreate(android.os.Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);\n    }\n')
+        activity.write_text(code)
