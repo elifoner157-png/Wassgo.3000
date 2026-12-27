@@ -63,6 +63,16 @@ function paint(canvas,o={}){
  const blend=similar?clamp((t-old.changed+.035)/.08,0,1):1;
  if(blend<1)draw(old.previous,1-blend);
  draw(id,blend);
+ // The moving scanlines are composited onto existing alpha; no rectangular
+ // overlay appears over the background, chat controls, or navigation.
+ if(!o.reducedMotion){
+   const phase=(t*10)%4;
+   ctx.save();
+   ctx.globalCompositeOperation='source-atop';
+   ctx.fillStyle='rgba(0,229,255,0.22)';
+   for(let y=-4+phase;y<height;y+=4)ctx.fillRect(0,y,width,1);
+   ctx.restore();
+ }
  return true;
 }
 root.WassGoHologram={paint,select};
