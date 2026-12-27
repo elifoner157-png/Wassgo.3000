@@ -10,16 +10,13 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - name: Download source
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
@@ -31,7 +28,6 @@ jobs:
           test -x "$MANAGER"
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-          echo "$(dirname "$MANAGER")" >> "$GITHUB_PATH"
           yes | "$MANAGER" --sdk_root="$SDK" --licenses > /dev/null || true
           "$MANAGER" --sdk_root="$SDK" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
@@ -42,8 +38,7 @@ jobs:
         run: npx cap add android
 
       - name: Configure Firebase
-        run: |
-          cp google-services.json android/app/google-services.json
+        run: cp google-services.json android/app/google-services.json
 
       - name: Sync application
         run: npx cap sync android
@@ -54,12 +49,31 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Show APK fingerprints
+      - name: Sign APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.WASSGO_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.WASSGO_KEYSTORE_PASSWORD }}
         run: |
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/wassgo.jks"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
+            --ks "$RUNNER_TEMP/wassgo.jks" \
+            --ks-key-alias wassgo \
+            --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEYSTORE_PASSWORD \
+            --out WassGo-3000.apk \
+            android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Verify APK
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs WassGo-3000.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: WassGo-3000-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: WassGo-3000.apk
+
+      - name: Cleanup
+        if: always()
+        run: rm -f "$RUNNER_TEMP/wassgo.jks"
