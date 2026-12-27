@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "392045051069",
+    "project_id": "wassgo-3000",
+    "storage_bucket": "wassgo-3000.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:392045051069:android:d4759c7170554fa53e8bd4",
+        "android_client_info": {
+          "package_name": "com.wassgo.mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQHuerKpV5iGiSchLsfXY_F06DdFx5nKw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
