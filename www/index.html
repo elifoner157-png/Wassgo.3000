@@ -513,9 +513,9 @@ function showCallPanel(entry){
  if(!callLive(entry))return;
  const beam=node('canvas','');beam.id='callBeams';beam.setAttribute('aria-hidden','true');document.body.append(beam);
  const panel=node('div','');panel.id='callPanel';panel.setAttribute('role','region');panel.setAttribute('aria-label','Görüntülü arama simülasyonu');
- panel.innerHTML='<div class="call-top"><strong id="callTitle">Zeynep</strong><span class="call-tag" id="callBadge">TEST ARAMASI</span></div><div class="call-video"><video id="callVideo" playsinline muted autoplay loop preload="auto" aria-label="Zeynep örnek animasyon klibi"></video><span class="clip-caption">Örnek klip · Canlı değil</span></div><p id="callStatus" role="status">Zeynep seni görüntülü arıyor…</p><div class="call-actions" id="callActions"><button id="callAccept">Aç</button><button id="callListen">Dinle</button><button id="callReject">Reddet</button></div>';
+ panel.innerHTML='<div class="call-top"><strong id="callTitle">Zeynep</strong><span class="call-tag" id="callBadge">TEST ARAMASI</span></div><div class="call-video"><video id="callVideo" playsinline muted autoplay loop preload="auto" aria-label="Temsili hologram test klibi"></video><span class="clip-caption">Temsili hologram · Canlı değil</span></div><p id="callStatus" role="status">Zeynep seni görüntülü arıyor…</p><div class="call-actions" id="callActions"><button id="callAccept">Aç</button><button id="callListen">Dinle</button><button id="callReject">Reddet</button></div>';
  document.body.append(panel);
- const v=$('callVideo');v.muted=true;v.src='test-media/zeynep-demo.mp4';v.play().catch(()=>{if(callLive(entry))callStatus(entry,'Örnek klibi oynatmak için görüntüye dokun.');});v.onclick=()=>v.play().catch(()=>{});
+ const v=$('callVideo');v.muted=true;v.src='test-media/call-demo.mp4';v.play().catch(()=>{if(callLive(entry))callStatus(entry,'Örnek klibi oynatmak için görüntüye dokun.');});v.onclick=()=>v.play().catch(()=>{});
  $('callAccept').onclick=()=>finishCallDecision(entry,'accept');$('callReject').onclick=()=>finishCallDecision(entry,'reject');$('callListen').onclick=()=>listenForCall(entry);
  if(centeredProfile?.source===entry.source)centeredProfile.clone.classList.add('call-absorbed');
 }
