@@ -49,6 +49,14 @@ jobs:
       - name: Sync application
         run: npx cap sync android
 
+      - name: Bundle offline Turkish model
+        run: |
+          curl --fail --location --retry 3 --max-time 180 https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip -o "$RUNNER_TEMP/nova-tr.zip"
+          unzip -q "$RUNNER_TEMP/nova-tr.zip" -d "$RUNNER_TEMP/nova-model"
+          test -f "$RUNNER_TEMP/nova-model/vosk-model-small-tr-0.3/am/final.mdl"
+          mkdir -p android/app/src/main/assets
+          mv "$RUNNER_TEMP/nova-model/vosk-model-small-tr-0.3" android/app/src/main/assets/nova-tr-0.3
+
       - name: Build APK
         run: |
           cd android
