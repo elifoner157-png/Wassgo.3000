@@ -216,11 +216,35 @@ body.constellation-home .star-bubble .avatar::after{background:radial-gradient(e
 body.constellation-home .demo-label{margin-left:3px;color:#91b5c3}
 @media(max-height:650px){body.constellation-home #crystalPanel{top:calc(75px + env(safe-area-inset-top,0px))}body.constellation-home .constellation{margin-top:20px}}
 </style>
+<style>
+
+/* V19: one edge-to-edge home surface, no frame or alternate menu state. */
+body.constellation-home{height:100dvh;min-height:100dvh;overflow:hidden}
+body.constellation-home #crystalPanel{position:fixed;inset:0;transform:none;width:100%;height:100%;max-width:none;border:0;border-radius:0;box-shadow:none;background:radial-gradient(ellipse at 18% 10%,#9edbef1c,transparent 48%),radial-gradient(ellipse at 86% 76%,#0f60804d,transparent 60%),linear-gradient(152deg,#102e3b70,#061721ad 57%,#071e2c9c);overflow:hidden}
+body.constellation-home #crystalPanel::before{inset:0;border-radius:0;background:linear-gradient(131deg,#d9f5ff09 0%,#d4f4ff0f 28%,transparent 28.4%,transparent 76%,#abedff0b 76.4%,transparent 100%);box-shadow:none}
+body.constellation-home #crystalPanel::after{display:none}
+body.constellation-home header{position:fixed;inset:0 0 auto;z-index:4;justify-content:flex-start;background:none;box-shadow:none;backdrop-filter:none;padding:calc(26px + env(safe-area-inset-top,0px)) 22px 12px}
+body.constellation-home .header-actions,body.constellation-home nav,body.constellation-home .demo-label,body.constellation-home #chats{display:none!important}
+body.constellation-home .brand{cursor:pointer;user-select:none}
+body.constellation-home .brand:focus-visible{outline:1px solid #a6efff;border-radius:6px}
+body.constellation-home main{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;min-height:0;margin:0;padding:0;overflow:hidden}
+body.constellation-home #main,body.constellation-home #sampleChats{position:absolute;inset:0}
+body.constellation-home .constellation,body.constellation-home .chat-area:has(.real-chat-map .chatrow) .constellation{position:absolute;top:17.5dvh;left:50%;transform:translateX(-50%);width:calc(100% - 32px);max-width:780px;height:63dvh;min-height:0;margin:0}
+body.constellation-home #demoPreview{position:fixed;left:16px;right:16px;top:50%;transform:translateY(-50%);bottom:auto;margin:0 auto;max-width:400px;z-index:6;padding:20px;background:#081b26f7;border:1px solid #73def399;border-radius:20px;box-shadow:0 8px 60px #000a}
+body.constellation-home #demoPreview[hidden]{display:none!important}
+body.constellation-home #error:not(:empty){position:fixed;top:78px;left:12px;right:12px;z-index:5}
+body[data-page=inbox] .real-chat-map{display:flex;flex-direction:column}
+body[data-page=inbox] #homeNotes{display:inline-flex;margin:0}
+body[data-page=inbox] .demo-label{display:none}
+body[data-page=inbox] .chat-heading{flex-wrap:wrap}
+body[data-page=inbox] #noteSection.notes-open{display:block}
+#homeBrand[role=button]{cursor:pointer}
+</style>
 </head>
 <body>
 <canvas id="homeAtmosphere" aria-hidden="true"></canvas>
 <div id="crystalPanel" aria-hidden="true"><canvas id="crystalCircuit"></canvas></div>
-<header><div class="brand"><span>Wass<b>Go</b></span></div><div class="header-actions"><button id="topProfile" aria-label="Profil"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2c0-6 16-6 16 0v2"/></svg></button><button id="topSettings" aria-label="Ayarlar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 2.5 2 .9 2.2-1.3 2.8 2.8-1.3 2.2.9 2 2.5.6v4l-2.5.6-.9 2 1.3 2.2-2.8 2.8-2.2-1.3-2 .9-.6 2.5h-4l-.6-2.5-2-.9-2.2 1.3-2.8-2.8 1.3-2.2-.9-2L1 15.7v-4l2.5-.6.9-2L3.1 6.9l2.8-2.8 2.2 1.3 2-.9z" transform="translate(1 0) scale(.91)"/></svg></button><button id="homeMenu" aria-label="Ana menüyü aç" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button></div></header>
+<header><div id="homeBrand" class="brand"><span>Wass<b>Go</b></span></div><div class="header-actions"><button id="topProfile" aria-label="Profil"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2c0-6 16-6 16 0v2"/></svg></button><button id="topSettings" aria-label="Ayarlar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 2.5 2 .9 2.2-1.3 2.8 2.8-1.3 2.2.9 2 2.5.6v4l-2.5.6-.9 2 1.3 2.2-2.8 2.8-2.2-1.3-2 .9-.6 2.5h-4l-.6-2.5-2-.9-2.2 1.3-2.8-2.8 1.3-2.2-.9-2L1 15.7v-4l2.5-.6.9-2L3.1 6.9l2.8-2.8 2.2 1.3 2-.9z" transform="translate(1 0) scale(.91)"/></svg></button></div></header>
 <main><div id="error" class="error" role="alert"></div><div id="main"><section>Bağlantı kontrol ediliyor…</section></div></main>
 <button id="pet" aria-label="Hologramla konuş"><span class="projection"></span><canvas id="miniCat" class="holo-model holo-projection" role="img" aria-label="Gerçekçi kedi hologramı"></canvas></button>
 <nav aria-label="Ana menü">
@@ -331,15 +355,16 @@ const setNotice=t=>{state.notice=t;if($('notice'))$('notice').textContent=t;};
 function stopListening(){state.epoch++;let id=state.listener;state.listener=null;if(id&&db)db.removeSnapshotListener({callbackId:id}).catch(()=>{});}
 function bound(fn){return async(...args)=>{clearError();try{await fn(...args)}catch(e){error(e)}}}
 function action(id,fn){const el=$(id);if(el)el.onclick=bound(fn)}
-function begin(p){if(state.page==='assistant'&&p!=='assistant')stopVoice();stopListening();document.body.dataset.page=p;document.body.classList.toggle('constellation-home',p==='chat'&&!!state.user);document.body.classList.remove('home-controls');$('homeMenu').setAttribute('aria-expanded','false');$('homeMenu').setAttribute('aria-label','Ana menüyü aç');drawAtmosphere();state.page=p;state.active=null;clearError();document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===(p==='thread'?'chat':p)));document.body.classList.toggle('silver',data.theme==='silver');$('pet').hidden=p==='assistant';$('pet').style.transform='';$('pet').dataset.pose='idle';refreshPet();roamAt=Date.now()+10000;walkStart=0;lastX=0;walkBlend=0;stageEntry=Date.now();stageOffset=0}
+function begin(p){if(state.page==='assistant'&&p!=='assistant')stopVoice();stopListening();document.body.dataset.page=p;document.body.classList.toggle('constellation-home',p==='chat'&&!!state.user);document.body.classList.remove('home-controls');const brand=$('homeBrand');if(state.user){brand.setAttribute('role','button');brand.setAttribute('tabindex','0');brand.setAttribute('aria-label',p==='chat'?'WassGo, sohbetlerini aç':'WassGo, ana ekrana dön');}else{brand.removeAttribute('role');brand.removeAttribute('tabindex');brand.removeAttribute('aria-label');}drawAtmosphere();state.page=p;state.active=null;clearError();document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===(p==='thread'||p==='inbox'?'chat':p)));document.body.classList.toggle('silver',data.theme==='silver');$('pet').hidden=p==='assistant';$('pet').style.transform='';$('pet').dataset.pose='idle';refreshPet();roamAt=Date.now()+10000;walkStart=0;lastX=0;walkBlend=0;stageEntry=Date.now();stageOffset=0}
 function render(p='chat'){
 begin(p);
 const signed=!!state.user;let h='';
-if(p==='chat'){
+if(p==='chat'&&signed){$('main').innerHTML='<div id="sampleChats" aria-label="Örnek sohbetler"></div><section id="demoPreview" hidden></section>';renderSamples();return;}
+if(p==='chat'||p==='inbox'){
  h=signed?'<div class="chat-heading"><h1>Sohbetler</h1><button id="toggleNew" aria-label="Yeni sohbet"><svg viewBox="0 0 24 24"><path d="m4 16-1 5 5-1L20 8l-4-4L4 16zM14 6l4 4"/></svg>Yeni</button><button id="homeNotes">Notlar</button></div><div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="searchChats" type="search" placeholder="Sohbetlerde ara" aria-label="Sohbetlerde ara"></div>':'<h1>Sohbetler</h1>';
  if(!state.ready)h+='<section>Hesap bağlantısı kontrol ediliyor.</section>';
  else if(!signed)h+='<section><span class="chip">WassGo hesabı</span><h2 style="margin-top:12px">Telefon numaranla giriş yap</h2><p class="muted">SMS doğrulamasından sonra diğer kullanıcılarla mesajlaşabilirsin. Numaran doğrulama için Google Firebase ile paylaşılır.</p><label for="phone">Telefon numarası</label><input id="phone" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="+90 5xx xxx xx xx" value="'+esc(state.phone)+'"><button class="gold wide" id="sendCode" '+(state.sending||!auth?'disabled':'')+'>SMS kodu iste</button><div id="notice" class="notice">'+esc(state.notice)+'</div>'+(state.verificationId?'<div class="separator"></div><label for="otp">SMS doğrulama kodu</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 haneli kod"><button id="verifyCode" class="gold wide">Doğrula ve giriş yap</button>':'')+(!auth?'<p class="muted">Telefon doğrulaması yalnızca yeni Android APK içinde kullanılabilir.</p>':'')+'</section>';
- else h+='<section id="newPanel" hidden><h2>Yeni sohbet</h2><p class="muted">Diğer kişinin profilindeki kullanıcı koduyla bağlantı kur.</p><input id="peer" maxlength="128" placeholder="Kullanıcı kodu"><input id="alias" maxlength="60" placeholder="Kişinin adı"><button class="gold wide" id="newChat">Sohbet aç</button></section><section class="chat-area"><div id="chats">Sohbetler yükleniyor…</div><div id="sampleChats"></div><p id="noMatches" hidden>Aramana uygun sohbet yok.</p><section id="demoPreview" hidden></section></section>';
+ else h+='<section id="newPanel" hidden><h2>Yeni sohbet</h2><p class="muted">Diğer kişinin profilindeki kullanıcı koduyla bağlantı kur.</p><input id="peer" maxlength="128" placeholder="Kullanıcı kodu"><input id="alias" maxlength="60" placeholder="Kişinin adı"><button class="gold wide" id="newChat">Sohbet aç</button></section><section class="chat-area"><div id="chats">Sohbetler yükleniyor…</div><p id="noMatches" hidden>Aramana uygun sohbet yok.</p></section>';
  h+='<section id="noteSection"><details><summary>Kişisel notlar</summary>'+notesHtml()+'<div class="row"><input id="note" maxlength="2000" placeholder="Kişisel not yaz"><button id="saveNote">Kaydet</button></div><small>Notlar yalnızca cihazda tutulur.</small></details></section>';
 }
 if(p==='profile'){
@@ -350,9 +375,9 @@ if(p==='assistant'){
 }
 if(p==='calls')h='<h1>Aramalar</h1><section><h2>Sesli ve görüntülü görüşme</h2><p class="muted">Bu sürümde görüşme hizmeti henüz bağlı değil.</p><button id="goChats" class="gold wide">Sohbetlere dön</button></section>';if(p==='status')h='<h1>Durumum</h1><section><label for="myStatus">Kişisel durum notu</label><input id="myStatus" maxlength="140" placeholder="Bugün nasıl hissediyorsun?" value="'+esc(data.status)+'"><button id="saveStatus" class="gold wide">Kaydet</button><p class="muted">Bu not yalnızca cihazında görünür; henüz diğer kişilere paylaşılmaz.</p></section>';
 $('main').innerHTML=h;
-if(p==='chat'){
- action('homeNotes',openHomeNotes);action('toggleNew',()=>{$('newPanel').hidden=!$('newPanel').hidden;if(!$('newPanel').hidden)$('peer').focus()});if($('searchChats'))$('searchChats').oninput=filterChats;bindNotes();action('sendCode',sendCode);action('verifyCode',verifyCode);action('newChat',newChat);action('saveNote',()=>{const v=$('note').value.trim();if(v){data.notes.push(v);save();render('chat')}});
- if(signed){renderSamples();watchChats()}
+if(p==='chat'||p==='inbox'){
+ action('homeNotes',openHomeNotes);action('toggleNew',()=>{$('newPanel').hidden=!$('newPanel').hidden;if(!$('newPanel').hidden)$('peer').focus()});if($('searchChats'))$('searchChats').oninput=filterChats;bindNotes();action('sendCode',sendCode);action('verifyCode',verifyCode);action('newChat',newChat);action('saveNote',()=>{const v=$('note').value.trim();if(v){data.notes.push(v);save();render(p)}});
+ if(signed){watchChats()}
 }
 if(p==='profile'){
  bindNotes();action('saveProfileNote',()=>{const v=$('profileNote').value.trim();if(v){data.notes.push(v);save();render('profile')}});$('character').value=data.pet;$('theme').value=data.theme;action('savePet',()=>{data.pet=$('character').value;data.name=$('displayName').value.trim();data.assistantName=$('assistantName').value.trim()||'Nova';data.theme=$('theme').value;save();render('profile')});action('goLogin',()=>render('chat'));action('logout',()=>auth.signOut().then(()=>switchUser(null)));action('copyUid',async()=>{const el=$('uid');el.focus();el.select();el.setSelectionRange(0,el.value.length);try{await navigator.clipboard.writeText(el.value)}catch{if(!document.execCommand('copy')){error('Kodu seçtik. Telefon menüsünden Kopyala seçeneğini kullan.');return}}error('Kullanıcı kodu kopyalandı.')});action('clearLocal',()=>{if(confirm('Bu hesaptaki yerel notlar ve asistan hafızası silinsin mi?')){localStorage.removeItem(state.user?'wg:'+state.user.uid:'wg');loadData();render('profile')}});
@@ -398,7 +423,6 @@ function openHomeNotes(){
 }
 function renderSamples(){
  const el=$('sampleChats');if(!el)return;el.replaceChildren();
- el.append(node('div','demo-label','Örnek kişiler'));
  const map=node('div','constellation');el.append(map);
  for(const [name,x,y,diameter,i] of constellationPeople){
   const b=chatRow({name,click:()=>{
@@ -419,7 +443,7 @@ function watchChats(){if(!db||!state.user){error('Firebase mesajlaşma bağlant�
   for(const d of docs){const id=docId(d),m=d.data?.members;if(!id||!Array.isArray(m)||!m.includes(uid))continue;const peer=m.find(x=>x!==uid);if(!peer)continue;items.push({id,peer,last:null})}
   const repaint=()=>{if(activeEpoch!==state.epoch||!$('chats'))return;el.replaceChildren();
    items.sort((a,b)=>Number(data.pins.includes(b.id))-Number(data.pins.includes(a.id))||Number(b.last?.createdAt||0)-Number(a.last?.createdAt||0));
-   if(items.length)el.append(node('div','demo-label','Sohbetlerin'));const real=node('div','real-chat-map');if(items.length)el.append(real);
+   const real=node('div','real-chat-map');if(items.length)el.append(real);else el.append(node('p','muted','Henüz bir sohbet yok. Yeni düğmesiyle sohbet başlatabilirsin.'));
    for(const item of items){let {id,peer,last}=item;real.append(chatRow({name:data.aliases[peer]||'Kullanıcı · '+String(peer).slice(0,10),preview:typeof last?.text==='string'?last.text:'Sohbeti aç',time:lastTime(last?.createdAt),pinned:data.pins.includes(id),click:()=>openChat(id,peer)}))}
    filterChats();
   };
@@ -433,12 +457,12 @@ function watchChats(){if(!db||!state.user){error('Firebase mesajlaşma bağlant�
 }
 async function newChat(){if(!state.user||!db)return;const uid=state.user.uid,peer=$('peer').value.trim(),alias=$('alias').value.trim();if(!/^[A-Za-z0-9_-]{8,128}$/.test(peer))throw Error('Karşı tarafın geçerli kullanıcı kodunu yaz.');if(peer===uid)throw Error('Kendi kodunla sohbet açamazsın. Diğer hesabın kodunu kullan.');const members=[uid,peer].sort(),id=members.join(':');const btn=$('newChat');btn.disabled=true;
  try{try{await db.setDocument({reference:'chats/'+id,data:{members}})}catch(e){const {snapshot}=await db.getDocument({reference:'chats/'+id});if(!Array.isArray(snapshot?.data?.members)||!members.every(x=>snapshot.data.members.includes(x)))throw e}
- if(alias){data.aliases[peer]=alias;save()}if(state.page==='chat'&&state.user?.uid===uid)openChat(id,peer);
+ if(alias){data.aliases[peer]=alias;save()}if((state.page==='chat'||state.page==='inbox')&&state.user?.uid===uid)openChat(id,peer);
  }finally{if(btn.isConnected)btn.disabled=false}
 }
 function openChat(id,peer){if(!state.user)return;begin('thread');state.active=id;
  $('main').innerHTML='<button id="back">← Sohbetler</button><h1>'+esc(data.aliases[peer]||'Kullanıcı · '+peer.slice(0,10))+'</h1><p class="muted">Test sürümü · Uçtan uca şifreleme henüz yok.</p><div class="tools-row"><button id="renameChat">Adlandır</button><button id="pinChat">'+(data.pins.includes(id)?'Sabitlemeyi kaldır':'Sabitle')+'</button></div><section id="messages">Mesajlar yükleniyor…</section><section><div class="row"><input id="msg" maxlength="2000" placeholder="Mesaj yaz" autocomplete="off"><button id="send" class="gold">Gönder</button></div></section>';
- action('back',()=>render('chat'));action('renameChat',()=>{const v=prompt('Kişinin adı',data.aliases[peer]||'');if(v!==null){if(v.trim())data.aliases[peer]=v.trim().slice(0,60);else delete data.aliases[peer];save();openChat(id,peer)}});action('pinChat',()=>{data.pins=data.pins.includes(id)?data.pins.filter(x=>x!==id):[...data.pins,id];save();$('pinChat').textContent=data.pins.includes(id)?'Sabitlemeyi kaldır':'Sabitle'});action('send',sendMessage);$('msg').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('send')?.click()}});
+ action('back',()=>render('inbox'));action('renameChat',()=>{const v=prompt('Kişinin adı',data.aliases[peer]||'');if(v!==null){if(v.trim())data.aliases[peer]=v.trim().slice(0,60);else delete data.aliases[peer];save();openChat(id,peer)}});action('pinChat',()=>{data.pins=data.pins.includes(id)?data.pins.filter(x=>x!==id):[...data.pins,id];save();$('pinChat').textContent=data.pins.includes(id)?'Sabitlemeyi kaldır':'Sabitle'});action('send',sendMessage);$('msg').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('send')?.click()}});
  const uid=state.user.uid;watch({reference:'chats/'+id+'/messages',queryConstraints:[{type:'orderBy',fieldPath:'createdAt',directionStr:'desc'},{type:'limit',limit:100}]},docs=>{
  const el=$('messages');if(!el)return;el.replaceChildren();for(const d of docs.slice().reverse()){let m=d.data;if(!m||typeof m.text!=='string')continue;const row=document.createElement('div');row.className='bubble '+(m.senderId===uid?'mine':'theirs');row.textContent=m.text;const time=document.createElement('time');const t=new Date(m.createdAt);if(!isNaN(t.getTime()))time.textContent=t.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});row.append(time);if(m.senderId!==uid&&risk(m.text)){const alert=document.createElement('div');alert.className='scam';alert.textContent='⚠ Dikkat: bağlantı veya hassas bilgi talebi olabilir. Göndereni doğrula; kod ve şifre paylaşma.';row.append(alert)}el.append(row)}if(!el.children.length)el.textContent='Henüz mesaj yok. İlk mesajı sen gönder.';el.scrollTop=el.scrollHeight
  })
@@ -470,7 +494,7 @@ function animatePet(){
 }
 
 function notesHtml(){return data.notes.map((n,i)=>'<div class="bubble note-item"><span>'+esc(n)+'</span><button data-note="'+i+'" aria-label="Notu sil">Sil</button></div>').join('')}
-function bindNotes(){document.querySelectorAll('[data-note]').forEach(b=>b.onclick=()=>{if(confirm('Not silinsin mi?')){data.notes.splice(Number(b.dataset.note),1);save();render(state.page==='profile'?'profile':'chat')}})}
+function bindNotes(){document.querySelectorAll('[data-note]').forEach(b=>b.onclick=()=>{if(confirm('Not silinsin mi?')){data.notes.splice(Number(b.dataset.note),1);save();render(state.page==='profile'?'profile':state.page==='inbox'?'inbox':'chat')}})}
 function filterChats(){const query=($('searchChats')?.value||'').toLocaleLowerCase('tr-TR');let shown=0;document.querySelectorAll('.chatrow').forEach(b=>{const show=b.textContent.toLocaleLowerCase('tr-TR').includes(query);b.style.display=show?'':'none';if(show)shown++});const msg=$('noMatches');if(msg)msg.hidden=!query||shown>0;document.querySelectorAll('.demo-label').forEach(label=>{label.style.display=query?'none':''})}
 function risk(v){return /https?:\/\/|www\.|iban|şifre|parola|doğrulama kodu|acil para/i.test(v)}
 function moodText(){return {İyi:'Ne güzel! Bugün keyif aldığın bir şeye zaman ayırabilirsin.',Yorgun:'Biraz mola vermek iyi gelebilir. İstersen sessiz moda geçebilirsin.',Üzgün:'Bugün zor geliyorsa kendine zaman tanı. Güvendiğin biriyle konuşmak da yardımcı olabilir.'}[data.mood]||'İstersen bugünkü ruh halini seç.'}
@@ -539,7 +563,7 @@ try{const available=await speech.available();if(!active())return;if(!available.a
 while(active()&&Date.now()<limit){voiceStatus('🎙 Dinleniyor…');micActive=true;let result;try{result=await speech.start({language:'tr-TR',maxResults:1,popup:false,partialResults:false})}finally{if(token===voiceEpoch)micActive=false}if(!active())return;const v=result?.matches?.[0]?.trim();if(!v){stopVoice('Ses algılanmadı. Yeniden başlatabilirsin.');return}const {reply,end,page}=respond(v);if($('lastReply'))$('lastReply').textContent=reply;ok=await speakReply(reply,token);if(!active())return;if(!ok){stopVoice(voiceFault||'Türkçe ses motoru kullanılamıyor.');return}if(end){stopVoice(data.quiet?'Sessiz mod açık':'Görüşme tamamlandı.');if(page)render(page);else if(data.quiet)render('assistant');return}await new Promise(r=>setTimeout(r,350))}
 if(active())stopVoice('Görüşme süresi doldu. Yeniden başlatabilirsin.')}catch(e){if(token===voiceEpoch){stopVoice(voiceFault||'Sesli görüşme durdu.');error(e)}}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopVoice();else if(state.user&&data.greetOnOpen&&!data.quiet)setTimeout(()=>greetCat(),700)});document.addEventListener('focusin',e=>{if(e.target?.matches?.('input,select,textarea'))document.body.classList.add('keyboard')});document.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement?.matches?.('input,select,textarea'))document.body.classList.remove('keyboard')},150));if(typeof setInterval==='function')setInterval(animatePet,42);
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>render(b.dataset.page));$('homeMenu').onclick=()=>{const opened=document.body.classList.toggle('home-controls');$('homeMenu').setAttribute('aria-expanded',String(opened));$('homeMenu').setAttribute('aria-label',opened?'Ana menüyü kapat':'Ana menüyü aç');if(!opened){const search=$('searchChats');if(search){search.value='';filterChats()}if($('newPanel'))$('newPanel').hidden=true;}};$('topProfile').onclick=()=>render('profile');$('topSettings').onclick=()=>{render('profile');$('appearanceSettings')?.scrollIntoView?.({block:'start'})};$('pet').onclick=()=>{render('assistant');greetCat()};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>render(b.dataset.page));$('homeBrand').onclick=()=>{if(state.user)render(state.page==='chat'?'inbox':'chat')};$('homeBrand').onkeydown=e=>{if(state.user&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('homeBrand').click()}};$('topProfile').onclick=()=>render('profile');$('topSettings').onclick=()=>{render('profile');$('appearanceSettings')?.scrollIntoView?.({block:'start'})};$('pet').onclick=()=>{render('assistant');greetCat()};
 loadData();render('chat');
 async function init(){
  if(!auth||!db){state.ready=true;render('chat');error('Firebase Android bağlantısı bulunamadı. Uygulamayı güncel APK ile aç.');return}
