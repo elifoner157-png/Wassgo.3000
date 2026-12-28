@@ -148,8 +148,49 @@ body[data-page=chat] .chatrow .avatar.demo-3{background-position:100% 100%}
 body[data-page=chat] .chatrow .avatar.demo-4{background:radial-gradient(ellipse at 20% 120%,#178ca5 0%,#134452 41%,transparent 43%),radial-gradient(circle at 75% 18%,#aecfdf 0%,#3c8fa4 26%,#082233 28%);color:#d5f4ff}
 .voice-diagnostics{display:flex;gap:8px;justify-content:center;margin-top:10px}.voice-diagnostics button{font-size:12px;min-height:39px;padding:8px 11px;background:#0a202a;border-color:#3a768887;color:#c5e6f3}.voice-status{line-height:1.35}
 </style>
+<style>
+/* Isolated launch overlay: no Nova, chat, or existing UI selectors. */
+.wg-launch{
+  position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;
+  background:#000;overflow:hidden;isolation:isolate;
+  animation:wg-launch-away .5s 2.55s ease-in-out both;
+}
+.wg-launch-art{
+  position:relative;width:min(81vw,450px,90vh);display:flex;align-items:center;
+  flex-direction:column;gap:clamp(24px,6vw,38px);
+  animation:wg-launch-in .8s cubic-bezier(.18,.8,.25,1) both;
+}
+.wg-launch-halo{
+  position:absolute;inset:-25% -18% 4%;z-index:-2;
+  background:radial-gradient(ellipse at 50% 42%,#23bfff25 0%,#12345924 35%,transparent 66%);
+  animation:wg-launch-glow 2.7s ease-in-out both;
+}
+.wg-launch-ring{
+  position:absolute;z-index:-1;top:30%;left:50%;width:108%;height:25%;
+  border:1px solid #7ddfff16;border-top-color:#aff6ffb8;border-bottom-color:#e8bc7b49;
+  border-radius:50%;box-shadow:0 0 12px #43cfff15;
+}
+.wg-launch-ring-a{animation:wg-launch-orbit 2.7s ease-in-out both}
+.wg-launch-ring-b{animation:wg-launch-orbit-b 2.7s ease-in-out both}
+.wg-launch-emblem{display:block;width:100%;height:auto;filter:drop-shadow(0 0 14px #49c8ff40)}
+.wg-launch-wordmark{display:block;width:95.5%;height:auto;animation:wg-launch-word .65s .55s ease-out both}
+@keyframes wg-launch-in{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+@keyframes wg-launch-word{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes wg-launch-glow{0%,100%{opacity:.5}50%{opacity:1}}
+@keyframes wg-launch-orbit{0%{transform:translate(-50%,-50%) rotate(-24deg) scaleY(.85);opacity:0}35%{opacity:1}100%{transform:translate(-50%,-50%) rotate(30deg) scaleY(.75);opacity:.25}}
+@keyframes wg-launch-orbit-b{0%{transform:translate(-50%,-50%) rotate(28deg) scaleY(.65);opacity:0}45%{opacity:.7}100%{transform:translate(-50%,-50%) rotate(-23deg) scaleY(.85);opacity:.15}}
+@keyframes wg-launch-away{from{opacity:1;visibility:visible}to{opacity:0;visibility:hidden;pointer-events:none}}
+@media(prefers-reduced-motion:reduce){
+  .wg-launch-art,.wg-launch-halo,.wg-launch-ring,.wg-launch-wordmark{animation:none}
+  .wg-launch-ring{display:none}
+  .wg-launch{animation-duration:.01s;animation-delay:1.2s}
+}
+
+</style>
 </head>
 <body>
+<div class="wg-launch" aria-hidden="true"><div class="wg-launch-art"><div class="wg-launch-halo"></div><div class="wg-launch-ring wg-launch-ring-a"></div><div class="wg-launch-ring wg-launch-ring-b"></div><img class="wg-launch-emblem" src="branding/wassgo-emblem.webp" alt="" width="558" height="374" fetchpriority="high"><img class="wg-launch-wordmark" src="branding/wassgo-wordmark.webp" alt="" width="533" height="109" fetchpriority="high"></div></div>
+
 <canvas id="homeAtmosphere" aria-hidden="true"></canvas>
 <header><div class="brand"><span>Wass<b>Go</b></span></div><div class="header-actions"><button id="topProfile" aria-label="Profil"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2c0-6 16-6 16 0v2"/></svg></button><button id="topSettings" aria-label="Ayarlar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 2.5 2 .9 2.2-1.3 2.8 2.8-1.3 2.2.9 2 2.5.6v4l-2.5.6-.9 2 1.3 2.2-2.8 2.8-2.2-1.3-2 .9-.6 2.5h-4l-.6-2.5-2-.9-2.2 1.3-2.8-2.8 1.3-2.2-.9-2L1 15.7v-4l2.5-.6.9-2L3.1 6.9l2.8-2.8 2.2 1.3 2-.9z" transform="translate(1 0) scale(.91)"/></svg></button></div></header>
 <main><div id="error" class="error" role="alert"></div><div id="main"><section>Bağlantı kontrol ediliyor…</section></div></main>
