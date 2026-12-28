@@ -57,6 +57,11 @@ for path in root.glob('drawable*/splash.png'):
     centered(size,.32).save(path)
 drawable=root/'drawable';drawable.mkdir(parents=True,exist_ok=True)
 centered((512,512),.58).save(drawable/'wassgo_splash.png')
+nodpi=root/'drawable-nodpi'
+nodpi.mkdir(parents=True,exist_ok=True)
+for key in ('emblem','wordmark'):
+    with Image.open(brandout/f'wassgo-{key}.webp') as art:
+        art.save(nodpi/f'wassgo_launch_{key}.png')
 for path in root.glob('values*/styles.xml'):
     tree=ET.parse(path)
     changed=False
@@ -70,8 +75,8 @@ for path in root.glob('values*/styles.xml'):
     if changed: tree.write(path,encoding='unicode')
 gradle=Path('android/app/build.gradle')
 s=gradle.read_text()
-s=re.sub(r'(?m)^(\s*versionCode\s+)1\b',r'\g<1>15',s)
-s=re.sub(r'(?m)^(\s*versionName\s+)"1\.0"',r'\g<1>"15.0"',s)
+s=re.sub(r'(?m)^(\s*versionCode\s+)1\b',r'\g<1>16',s)
+s=re.sub(r'(?m)^(\s*versionName\s+)"1\.0"',r'\g<1>"16.0"',s)
 gradle.write_text(s)
 
 # Explicit Android package visibility for voice engines and microphone recognition.
@@ -91,7 +96,14 @@ tree.write(manifest,encoding='unicode')
 # Make hardware volume buttons control media audio, without changing volume.
 activity=Path('android/app/src/main/java/com/wassgo/mobile/MainActivity.java')
 if activity.exists():
+    (activity.parent/'WassGoLaunch.java').write_text(Path('branding/WassGoLaunch.java').read_text())
     code=activity.read_text()
     if 'onCreate(' not in code and 'extends BridgeActivity' in code:
-        code=code.replace('extends BridgeActivity {', 'extends BridgeActivity {\n    @Override public void onCreate(android.os.Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);\n    }\n')
+        code=code.replace('extends BridgeActivity {', 'extends BridgeActivity {\n    @Override public void onCreate(android.os.Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);\n        WassGoLaunch.show(this);\n    }\n')
         activity.write_text(code)
+    elif 'WassGoLaunch.show(this);' not in code:
+        code,n=re.subn(r'(super\.onCreate\([^;]*\);)',r'\g<1>\n        WassGoLaunch.show(this);',code,count=1)
+        if n!=1: raise RuntimeError('Cannot locate native launch hook')
+        activity.write_text(code)
+else:
+    raise RuntimeError('MainActivity is missing')
