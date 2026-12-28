@@ -257,25 +257,28 @@ body.constellation-home .focused-profile:focus-visible{outline:1px solid #aef5ff
 </style>
 <style>
 
-/* V23: temporary local incoming-call simulation; no controls on the idle home. */
+/* V24: open-air holographic call, no modal or visible command buttons. */
 #callBeams{position:fixed;inset:0;width:100%;height:100%;z-index:5;pointer-events:none}
-#callPanel{position:fixed;top:48%;left:50%;transform:translate(-50%,-50%);width:min(79vw,330px);max-height:72dvh;overflow:auto;z-index:7;border:1px solid #8ceeffcc;border-radius:24px;padding:12px;background:linear-gradient(145deg,#102e3ce8,#04151deb);box-shadow:0 0 0 2px #64deef25,0 0 33px #3fc9ef45,inset 0 0 18px #62daf026;animation:callMaterialize .55s cubic-bezier(.2,.8,.3,1) both;text-align:center}
-#callPanel .call-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:#a9e9f7}
-#callPanel .call-top strong{font-size:17px;color:#ecfbff}
-#callPanel .call-tag{font-size:10px;color:#f6e474;letter-spacing:.04em}
-#callPanel .call-video{width:100%;aspect-ratio:1.12;max-height:32dvh;position:relative;margin:10px 0;background:#04131d;border:1px solid #63d9ee55;border-radius:17px;overflow:hidden}
-#callPanel video{display:block;width:100%;height:100%;object-fit:cover}
-#callPanel .call-video::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 3px,#38dbff0c 4px 5px);box-shadow:inset 0 0 18px #072c3b40}
-#callPanel .clip-caption{position:absolute;left:7px;bottom:7px;z-index:1;font-size:10px;background:#03121acb;color:#d0eef7;border-radius:8px;padding:4px 7px}
-#callPanel #callStatus{min-height:32px;margin:5px 0 9px;color:#badfe9;font-size:12px;line-height:1.4}
-#callPanel .call-actions{display:flex;align-items:center;justify-content:center;gap:10px}
-#callPanel .call-actions button{min-height:40px;flex:1;padding:9px 8px;border-radius:18px;font-size:13px}
-#callPanel #callAccept{color:#022b26;background:#81f0c6;border-color:#a3fbe4;font-weight:750}
-#callPanel #callReject,#callPanel #callFinish{color:#ffdce0;background:#3b1b26;border-color:#e4839a77}
-#callPanel #callListen{color:#b9eefa;border-color:#509eaf80;background:#0b2a38}
+body.constellation-home .focused-profile.call-ringing .avatar{position:relative;box-shadow:0 0 0 2px #c8ffff,0 0 18px #73eaff,0 0 44px #29dfff89}
+body.constellation-home .focused-profile.call-ringing::before,body.constellation-home .focused-profile.call-ringing::after{content:"";position:absolute;left:50%;top:0;width:100%;aspect-ratio:1;border:1px solid #6cecff;box-shadow:0 0 10px #76eaff88;border-radius:50%;transform:translateX(-50%) scale(1.1);pointer-events:none;animation:callHalo 2.4s ease-out infinite}
+body.constellation-home .focused-profile.call-ringing::after{animation-delay:1.2s}
+@keyframes callHalo{0%{opacity:.85;transform:translateX(-50%) scale(1.05)}100%{opacity:0;transform:translateX(-50%) scale(1.85)}}
 body.constellation-home .focused-profile.call-absorbed{opacity:0!important;pointer-events:none!important;visibility:hidden}
-@keyframes callMaterialize{from{opacity:0;transform:translate(-50%,-50%) scale(.78);clip-path:inset(35% 0 35% 0 round 24px)}to{opacity:1;transform:translate(-50%,-50%) scale(1);clip-path:inset(0 round 24px)}}
-@media(prefers-reduced-motion:reduce){#callPanel{animation:none}}
+#callPanel{position:fixed;top:48%;left:50%;transform:translate(-50%,-50%);width:min(59vw,260px);z-index:9;text-align:center;pointer-events:none;animation:callMaterialize .8s cubic-bezier(.16,.84,.28,1) both}
+#callHuman{position:relative;display:block;width:100%;height:min(43dvh,330px);object-fit:contain;object-position:center bottom;filter:drop-shadow(0 0 10px #26dfffa0);animation:callFloat 4s ease-in-out infinite;pointer-events:auto;touch-action:manipulation}
+#callProjector{position:relative;margin:-13px auto 7px;width:84%;height:27px;border:2px solid #a8ffff;border-radius:50%;background:radial-gradient(ellipse,#e0ffffba 0%,#12e4ff70 24%,#062a3b45 54%,#84faff 61%,#234d5e60 65%,transparent 72%);box-shadow:0 0 25px #00eaffaa,inset 0 0 12px #42e1ffb0}
+#callProjector::before{content:"";position:absolute;inset:-8px -16px;border-radius:50%;border:1px solid #67efffa0;box-shadow:0 0 15px #56f2ff50}
+#callPanel strong{display:block;color:#e4ffff;font-size:clamp(25px,6vw,35px);text-shadow:0 0 12px #33d9ff}
+#callPanel small{display:block;font-size:10px;color:#9bc6d0;margin-top:5px;letter-spacing:.06em}
+#callMic{position:fixed;z-index:10;left:50%;top:calc(50% + min(27vw,105px));transform:translateX(-50%);width:27px;height:27px;display:grid;place-items:center;padding:0;border-radius:50%;border:1px solid #6decff77;color:#b9f9ff;background:#092633b0;box-shadow:0 0 10px #53e6ff55}
+#callMic svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+#callMic[data-state="listening"]{color:#d7ffff;box-shadow:0 0 13px #2cf1ff;animation:micBreath 2s ease-in-out infinite}
+#callMic[data-state="unavailable"]{color:#ffc69d;border-color:#ffc69d}
+#callMic.connected{top:auto;bottom:calc(15dvh + env(safe-area-inset-bottom));}
+@keyframes micBreath{50%{box-shadow:0 0 4px #2cf1ff66}}
+@keyframes callFloat{50%{transform:translateY(-4px)}}
+@keyframes callMaterialize{0%{opacity:0;transform:translate(-50%,-50%) scale(.88);clip-path:inset(75% 0 0 0)}100%{opacity:1;transform:translate(-50%,-50%) scale(1);clip-path:inset(0)}}
+@media(prefers-reduced-motion:reduce){#callPanel,#callHuman,#callMic,.call-ringing::before,.call-ringing::after{animation:none!important}}
 </style>
 </head>
 <body>
@@ -463,89 +466,102 @@ function openHomeNotes(){
 
 
 let callDemo=null;
+const callPause=ms=>new Promise(r=>setTimeout(r,ms));
 function callLive(entry){return callDemo===entry&&state.page==='chat'&&!!state.user;}
-function callStatus(entry,message){if(callLive(entry)&&$('callStatus'))$('callStatus').textContent=message}
+function markCallMic(entry,mode){
+ if(!callLive(entry))return;const mic=$('callMic');if(!mic)return;
+ mic.dataset.state=mode;mic.setAttribute('aria-label',mode==='listening'?'Nova dinliyor':mode==='unavailable'?'Mikrofon kullanılamıyor, yeniden denemek için dokun':'Nova dinlemeye hazırlanıyor');
+}
 function cancelCallDemo(animate=true){
  const entry=callDemo;if(!entry)return;callDemo=null;entry.recognizing=false;
  stopVoice();document.body.classList.remove('nova-call-active');
- const v=$('callVideo');if(v){v.pause();v.removeAttribute('src');v.load();}
- $('callPanel')?.remove();$('callBeams')?.remove();
- if(centeredProfile?.source===entry.source){centeredProfile.clone.classList.remove('call-absorbed');if(animate){const {clone}=centeredProfile;clone.style.opacity='1';}releaseCenteredProfile(animate)}
+ $('callPanel')?.remove();$('callBeams')?.remove();$('callMic')?.remove();
+ if(centeredProfile?.source===entry.source){centeredProfile.clone.classList.remove('call-absorbed','call-ringing');if(animate)centeredProfile.clone.style.opacity='1';releaseCenteredProfile(animate)}
 }
 function callCommand(text){
- const t=String(text||'').toLocaleLowerCase('tr-TR').trim().replace(/[^a-zçğıöşü\s]/g,'');
- if(/(^|\s)(reddet|redd et|ret et|kapat|açma|istemiyorum|hayır)(\s|$)/.test(t))return 'reject';
+ const t=String(text||'').toLocaleLowerCase('tr-TR').trim().replace(/[^a-zçğıöşü\s]/g,' ');
+ if(/(^|\s)(reddet|redd et|ret et|kapat|bitir|açma|istemiyorum|hayır)(\s|$)/.test(t))return 'reject';
  if(/(^|\s)(aç|kabul et|cevapla)(\s|$)/.test(t))return 'accept';
  return '';
 }
 function finishCallDecision(entry,decision){
- if(!callLive(entry)||entry.phase!=='ringing')return;
+ if(!callLive(entry))return;
  if(decision==='reject'){cancelCallDemo(true);return;}
- entry.phase='connected';entry.recognizing=false;stopVoice();
- $('callTitle').textContent='Zeynep · Test görüşmesi';$('callBadge').textContent='SİMÜLASYON';
- callStatus(entry,'Test görüşmesi açıldı. Gerçek bağlantı veya kamera kullanılmıyor.');
- const actions=$('callActions');actions.replaceChildren();
- const end=node('button','','Bitir');end.id='callFinish';end.onclick=()=>cancelCallDemo(true);actions.append(end);
- $('callVideo')?.play()?.catch(()=>{});
+ if(entry.phase!=='ringing')return;
+ entry.phase='connected';showCallPanel(entry);
+ $('callMic')?.classList.add('connected');
 }
 async function listenForCall(entry){
- if(!callLive(entry)||entry.phase!=='ringing'||entry.recognizing)return;
- if(!speech?.start){callStatus(entry,'Ses tanıma kullanılamıyor. Aç veya Reddet düğmesini kullan.');return;}
- if(speaking){callStatus(entry,'Nova konuşması bitince seni dinleyecek.');return;}
- entry.recognizing=true;const button=$('callListen');if(button)button.disabled=true;
+ if(!callLive(entry)||entry.recognizing)return;
+ if(!speech?.start){markCallMic(entry,'unavailable');return;}
+ entry.recognizing=true;let unavailable=false,failures=0;
  try{
-  const isActive=()=>callLive(entry)&&entry.phase==='ringing'&&entry.recognizing;
-  const available=await speech.available();if(!isActive())return;if(!available.available)throw Error('Ses tanıma servisi bulunamadı.');
-  let perm=await speech.checkPermissions();if(!isActive())return;if(perm.speechRecognition!=='granted')perm=await speech.requestPermissions();if(!isActive())return;
-  if(perm.speechRecognition!=='granted')throw Error('Mikrofon izni verilmedi.');
-  if(document.hidden)throw Error('Uygulamaya dönüp Dinle düğmesine dokun.');
-  callStatus(entry,'Dinliyorum… “Aç” veya “Reddet” de.');
-  micActive=true;
-  let response;try{response=await speech.start({language:'tr-TR',maxResults:3,popup:false,partialResults:false})}finally{if(callDemo===entry)micActive=false;}
-  if(!isActive())return;
-  const matches=response?.matches||[],decision=matches.map(callCommand).find(Boolean);
-  if(decision){finishCallDecision(entry,decision);return;}
-  callStatus(entry,'Komutu anlayamadım. Dinle düğmesiyle tekrar dene veya dokunarak yanıtla.');
- }catch(e){if(callLive(entry)&&entry.phase==='ringing')callStatus(entry,(e?.message||'Ses tanıma tamamlanamadı.')+' Düğmelerle yanıt verebilirsin.');}
- finally{entry.recognizing=false;if(callLive(entry)&&entry.phase==='ringing'&&$('callListen'))$('callListen').disabled=false;}
+  let available=await speech.available();if(!callLive(entry))return;
+  if(!available.available){unavailable=true;return;}
+  let perm=await speech.checkPermissions();if(!callLive(entry))return;
+  if(perm.speechRecognition!=='granted')perm=await speech.requestPermissions();
+  if(!callLive(entry))return;
+  if(perm.speechRecognition!=='granted'){unavailable=true;return;}
+  while(callLive(entry)&&entry.recognizing){
+   if(document.hidden||speaking){markCallMic(entry,'waiting');await callPause(250);continue;}
+   markCallMic(entry,'listening');micActive=true;
+   try{
+    const response=await deadline(speech.start({language:'tr-TR',maxResults:3,popup:false,partialResults:false}),26000,'recognition watchdog');
+    if(!callLive(entry))break;
+    if(!document.hidden){const decision=(response?.matches||[]).map(callCommand).find(Boolean);if(decision)finishCallDecision(entry,decision);}
+    failures=0;
+   }catch(e){
+    if(!callLive(entry))break;
+    const msg=String(e?.message||e);
+    if(/permission|izin|not allowed|not available|not supported/i.test(msg)){unavailable=true;break;}
+    if(/watchdog/i.test(msg))try{await deadline(speech.stop(),1500,'stop timeout')}catch{}
+    failures=/no match|speech timeout|no speech/i.test(msg)?0:Math.min(failures+1,5);
+   }finally{if(callDemo===entry)micActive=false;}
+   if(callLive(entry)){markCallMic(entry,'waiting');await callPause(180+failures*210);}
+  }
+ }catch(e){unavailable=true;console.warn('Call voice unavailable',e);}
+ finally{entry.recognizing=false;if(callLive(entry))markCallMic(entry,unavailable?'unavailable':'waiting');}
+}
+function bindCallTouch(el,entry,allowAccept){
+ let timer=0,held=false;
+ el.onpointerdown=()=>{held=false;timer=setTimeout(()=>{held=true;finishCallDecision(entry,'reject')},850)};
+ el.onpointerup=el.onpointercancel=el.onpointerleave=()=>clearTimeout(timer);
+ el.oncontextmenu=e=>e.preventDefault();
+ el.onclick=e=>{e.stopPropagation();if(!held&&allowAccept)finishCallDecision(entry,'accept');};
 }
 function showCallPanel(entry){
- if(!callLive(entry))return;
- const beam=node('canvas','');beam.id='callBeams';beam.setAttribute('aria-hidden','true');document.body.append(beam);
- const panel=node('div','');panel.id='callPanel';panel.setAttribute('role','region');panel.setAttribute('aria-label','Görüntülü arama simülasyonu');
- panel.innerHTML='<div class="call-top"><strong id="callTitle">Zeynep</strong><span class="call-tag" id="callBadge">TEST ARAMASI</span></div><div class="call-video"><video id="callVideo" playsinline muted autoplay loop preload="auto" aria-label="Temsili hologram test klibi"></video><span class="clip-caption">Temsili hologram · Canlı değil</span></div><p id="callStatus" role="status">Zeynep seni görüntülü arıyor…</p><div class="call-actions" id="callActions"><button id="callAccept">Aç</button><button id="callListen">Dinle</button><button id="callReject">Reddet</button></div>';
- document.body.append(panel);
- const v=$('callVideo');v.muted=true;v.src='test-media/call-demo.mp4';v.play().catch(()=>{if(callLive(entry))callStatus(entry,'Örnek klibi oynatmak için görüntüye dokun.');});v.onclick=()=>v.play().catch(()=>{});
- $('callAccept').onclick=()=>finishCallDecision(entry,'accept');$('callReject').onclick=()=>finishCallDecision(entry,'reject');$('callListen').onclick=()=>listenForCall(entry);
+ if(!callLive(entry)||$('callPanel'))return;
  if(centeredProfile?.source===entry.source)centeredProfile.clone.classList.add('call-absorbed');
+ const panel=node('div','');panel.id='callPanel';panel.setAttribute('role','region');panel.setAttribute('aria-label','Zeynep, temsili görüntülü arama');
+ panel.innerHTML='<img id="callHuman" src="test-media/call-human.webp" alt="Zeynep için temsili insan hologramı"><div id="callProjector" aria-hidden="true"></div><strong>Zeynep</strong><small>TEST · TEMSİLİ HOLOGRAM</small>';
+ document.body.append(panel);bindCallTouch($('callHuman'),entry,false);
 }
 function drawCallBeams(){
- const entry=callDemo,c=$('callBeams'),panel=$('callPanel'),cat=$('miniCat');if(!entry||!c||!panel||!cat||!cat._wgCallEyes)return;
+ const entry=callDemo,c=$('callBeams'),cat=$('miniCat');if(!entry||!c||!cat||!cat._wgCallEyes)return;
+ const target=entry.phase==='connected'?$('callProjector'):(centeredProfile?.source===entry.source?centeredProfile.clone:entry.source)?.querySelector('.avatar');if(!target)return;
  const w=window.innerWidth,h=window.innerHeight,d=Math.min(2,window.devicePixelRatio||1);
  if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
  const ctx=c.getContext('2d');if(!ctx)return;ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
- const cr=cat.getBoundingClientRect(),pr=panel.getBoundingClientRect(),t=performance.now()/1000,st=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?.85:.72+.20*Math.sin(t*4);
- const ends=[[pr.left+pr.width*.18,pr.bottom-5],[pr.right-pr.width*.18,pr.bottom-5]];
+ const cr=cat.getBoundingClientRect(),pr=target.getBoundingClientRect(),t=performance.now()/1000,st=.70+.19*Math.sin(t*4);
  cat._wgCallEyes.forEach(([x,y],i)=>{
-  const ex=cr.left+x*cr.width/Math.max(1,cat.clientWidth),ey=cr.top+y*cr.height/Math.max(1,cat.clientHeight),[tx,ty]=ends[i];
-  const g=ctx.createLinearGradient(ex,ey,tx,ty);g.addColorStop(0,'rgba(151,249,255,'+st+')');g.addColorStop(.25,'rgba(69,221,250,.40)');g.addColorStop(1,'rgba(83,216,248,.09)');
-  ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(tx-12,ty);ctx.lineTo(tx+12,ty);ctx.closePath();ctx.fill();
-  ctx.strokeStyle=g;ctx.lineWidth=1.2;ctx.shadowColor='#52e5ff';ctx.shadowBlur=6;ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(tx,ty);ctx.stroke();ctx.shadowBlur=0;
+  const ex=cr.left+x*cr.width/Math.max(1,cat.clientWidth),ey=cr.top+y*cr.height/Math.max(1,cat.clientHeight),tx=pr.left+pr.width*(i?.67:.33),ty=pr.top+pr.height*.76;
+  const spread=entry.phase==='connected'?pr.width*.30:pr.width*.15;
+  const g=ctx.createLinearGradient(ex,ey,tx,ty);g.addColorStop(0,'rgba(170,255,255,'+st+')');g.addColorStop(.25,'rgba(69,221,250,.28)');g.addColorStop(1,'rgba(83,216,248,.08)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(tx-spread,ty);ctx.lineTo(tx+spread,ty);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=g;ctx.lineWidth=1.2;ctx.shadowColor='#52e5ff';ctx.shadowBlur=7;ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(tx,ty);ctx.stroke();ctx.shadowBlur=0;
  });
 }
 async function startTestCall(){
  if(!state.user)return;render('chat');const source=[...document.querySelectorAll('#sampleChats .star-bubble')].find(b=>b.dataset.sampleName==='Zeynep');if(!source){error('Örnek profil bulunamadı.');return;}
  const entry={source,phase:'ringing',recognizing:false};callDemo=entry;document.body.classList.add('nova-call-active');stopVoice();
- const announcement=(data.name||'Elif')+', Zeynep seni görüntülü arıyor.';
- const voice=data.quiet?Promise.resolve(false):speakReply(announcement,voiceEpoch);
- await new Promise(r=>setTimeout(r,480));if(!callLive(entry))return;
+ const beam=node('canvas','');beam.id='callBeams';beam.setAttribute('aria-hidden','true');document.body.append(beam);
+ await callPause(380);if(!callLive(entry))return;
  centerHomeProfile(source,'Zeynep');
- await new Promise(r=>setTimeout(r,620));if(!callLive(entry))return;
- showCallPanel(entry);
- const ok=await voice;if(!callLive(entry)||entry.phase!=='ringing')return;
- if(data.quiet){callStatus(entry,'Sessiz mod açık. İstersen Dinle düğmesine dokun.');return;}
- if(!ok)callStatus(entry,'Nova’nın sesi için Türkçe ses motorunu kontrol et. Aç veya Reddet diyebilirsin.');
- await listenForCall(entry);
+ if(centeredProfile?.source===source){const clone=centeredProfile.clone;clone.classList.add('call-ringing');clone.setAttribute('aria-label','Zeynep, test araması. Sesli cevap ver. Dokunarak kabul veya uzun basarak reddet.');bindCallTouch(clone,entry,true);}
+ const mic=node('button','');mic.id='callMic';mic.type='button';mic.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6"/></svg>';mic.onclick=()=>listenForCall(entry);document.body.append(mic);markCallMic(entry,'waiting');
+ await callPause(460);if(!callLive(entry))return;
+ if(entry.phase==='ringing'&&!data.quiet)await speakReply((data.name||'Elif')+', Zeynep seni görüntülü arıyor.',voiceEpoch);
+ if(callLive(entry))await listenForCall(entry);
 }
 
 let centeredProfile=null;
@@ -580,7 +596,7 @@ function centerHomeProfile(source,name){
  if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)move();else {clone.getBoundingClientRect();requestAnimationFrame(move);}
 }
 window.addEventListener('resize',()=>{if(centeredProfile){const {source,clone}=centeredProfile,r=source.getBoundingClientRect();if(r.width){clone.style.setProperty('--focused-width',r.width+'px');clone.style.transform=profileTransform(window.innerWidth/2,window.innerHeight/2,Math.max(1,Math.min(1.9,Math.min(window.innerWidth*.37,143)/r.width)));}}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&centeredProfile)releaseCenteredProfile()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(callDemo)cancelCallDemo(true);else if(centeredProfile)releaseCenteredProfile()}});
 
 let profileDriftRaf=0;
 function stopProfileDrift(){if(profileDriftRaf)cancelAnimationFrame(profileDriftRaf);profileDriftRaf=0;}
@@ -783,8 +799,8 @@ async function listen(){if(data.quiet||voiceSession||document.hidden)return;if(!
 try{const available=await speech.available();if(!active())return;if(!available.available)throw Error('Cihazda ses tanıma bulunamadı.');let perm=await speech.checkPermissions();if(!active())return;if(perm.speechRecognition!=='granted')perm=await speech.requestPermissions();if(!active())return;if(perm.speechRecognition!=='granted')throw Error('Mikrofon izni verilmedi.');let ok=await speakReply('Seni dinliyorum. Nasıl gidiyor?',token);if(!ok)throw Error(voiceFault||'Türkçe ses motorunu kontrol et.');
 while(active()&&Date.now()<limit){voiceStatus('🎙 Dinleniyor…');micActive=true;let result;try{result=await speech.start({language:'tr-TR',maxResults:1,popup:false,partialResults:false})}finally{if(token===voiceEpoch)micActive=false}if(!active())return;const v=result?.matches?.[0]?.trim();if(!v){stopVoice('Ses algılanmadı. Yeniden başlatabilirsin.');return}const {reply,end,page}=respond(v);if($('lastReply'))$('lastReply').textContent=reply;ok=await speakReply(reply,token);if(!active())return;if(!ok){stopVoice(voiceFault||'Türkçe ses motoru kullanılamıyor.');return}if(end){stopVoice(data.quiet?'Sessiz mod açık':'Görüşme tamamlandı.');if(page)render(page);else if(data.quiet)render('assistant');return}await new Promise(r=>setTimeout(r,350))}
 if(active())stopVoice('Görüşme süresi doldu. Yeniden başlatabilirsin.')}catch(e){if(token===voiceEpoch){stopVoice(voiceFault||'Sesli görüşme durdu.');error(e)}}}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopVoice();else if(state.user&&data.greetOnOpen&&!data.quiet)setTimeout(()=>greetCat(),700)});document.addEventListener('focusin',e=>{if(e.target?.matches?.('input,select,textarea'))document.body.classList.add('keyboard')});document.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement?.matches?.('input,select,textarea'))document.body.classList.remove('keyboard')},150));if(typeof setInterval==='function')setInterval(animatePet,42);
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>render(b.dataset.page));$('homeBrand').onclick=()=>{if(state.user)render(state.page==='chat'?'inbox':'chat')};$('homeBrand').onkeydown=e=>{if(state.user&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('homeBrand').click()}};$('topProfile').onclick=()=>render('profile');$('topSettings').onclick=()=>{render('profile');$('appearanceSettings')?.scrollIntoView?.({block:'start'})};$('pet').onclick=()=>{if(callDemo){if(callDemo.phase==='ringing')listenForCall(callDemo);return;}render('assistant');greetCat()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopVoice();else if(callDemo){if(!callDemo.recognizing&&!speaking)listenForCall(callDemo)}else if(state.user&&data.greetOnOpen&&!data.quiet)setTimeout(()=>greetCat(),700)});document.addEventListener('focusin',e=>{if(e.target?.matches?.('input,select,textarea'))document.body.classList.add('keyboard')});document.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement?.matches?.('input,select,textarea'))document.body.classList.remove('keyboard')},150));if(typeof setInterval==='function')setInterval(animatePet,42);
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>render(b.dataset.page));$('homeBrand').onclick=()=>{if(state.user)render(state.page==='chat'?'inbox':'chat')};$('homeBrand').onkeydown=e=>{if(state.user&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('homeBrand').click()}};$('topProfile').onclick=()=>render('profile');$('topSettings').onclick=()=>{render('profile');$('appearanceSettings')?.scrollIntoView?.({block:'start'})};$('pet').onclick=()=>{if(callDemo){listenForCall(callDemo);return;}render('assistant');greetCat()};
 loadData();render('chat');
 async function init(){
  if(!auth||!db){state.ready=true;render('chat');error('Firebase Android bağlantısı bulunamadı. Uygulamayı güncel APK ile aç.');return}
