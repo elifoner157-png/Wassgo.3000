@@ -75,8 +75,8 @@ for path in root.glob('values*/styles.xml'):
     if changed: tree.write(path,encoding='unicode')
 gradle=Path('android/app/build.gradle')
 s=gradle.read_text()
-s=re.sub(r'(?m)^(\s*versionCode\s+)1\b',r'\g<1>24',s)
-s=re.sub(r'(?m)^(\s*versionName\s+)"1\.0"',r'\g<1>"24.0"',s)
+s=re.sub(r'(?m)^(\s*versionCode\s+)1\b',r'\g<1>25',s)
+s=re.sub(r'(?m)^(\s*versionName\s+)"1\.0"',r'\g<1>"25.0"',s)
 gradle.write_text(s)
 
 # Explicit Android package visibility for voice engines and microphone recognition.
@@ -116,3 +116,13 @@ with Image.open(io.BytesIO(portrait)) as art:
     assert art.format == 'WEBP' and art.mode == 'RGBA'
     art.verify()
 (test_media/'call-human.webp').write_bytes(portrait)
+
+# V25: Native continuous offline Turkish speech input; no Android speech-intent beeps.
+(activity.parent/'NovaSpeech.java').write_text(Path('branding/NovaSpeech.java').read_text())
+code=activity.read_text()
+if 'registerPlugin(NovaSpeech.class)' not in code:
+    code,n=re.subn(r'(super\.onCreate\([^;]*\);)',r'registerPlugin(NovaSpeech.class);\n        \g<1>',code,count=1)
+    if n!=1: raise RuntimeError('Cannot register NovaSpeech')
+    activity.write_text(code)
+with gradle.open('a') as f:
+    f.write("\n\ndependencies {\n    implementation 'com.alphacephei:vosk-android:0.3.75@aar'\n    implementation 'net.java.dev.jna:jna:5.18.1@aar'\n}\n")
