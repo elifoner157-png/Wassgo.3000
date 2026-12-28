@@ -17,8 +17,19 @@ with Image.open(io.BytesIO(atlas)) as atlas_img:
     atlas_img.verify()
 (out/'cat-v7.webp').write_bytes(atlas)
 
-img=Image.open(io.BytesIO(base64.b64decode(Path('branding/logo.webp.b64').read_text(),validate=True))).convert('RGB')
-bg='#202124'
+brand=json.loads(Path('branding/wassgo-v15-logo.json').read_text())
+brandout=Path('www/branding')
+brandout.mkdir(parents=True,exist_ok=True)
+for key in ('emblem','wordmark'):
+    raw=base64.b64decode(brand[key],validate=True)
+    Image.open(io.BytesIO(raw)).verify()
+    (brandout/f'wassgo-{key}.webp').write_bytes(raw)
+emblem=Image.open(brandout/'wassgo-emblem.webp').convert('RGBA')
+bg='#000000'
+img=Image.new('RGB',(512,512),bg)
+scaled=emblem.copy()
+scaled.thumbnail((440,440),Image.Resampling.LANCZOS)
+img.paste(scaled,((512-scaled.width)//2,(512-scaled.height)//2),scaled)
 def centered(size, fraction):
     w,h=size
     result=Image.new('RGB',size,bg)
@@ -35,7 +46,7 @@ for density,size,fg in [('mdpi',48,108),('hdpi',72,162),('xhdpi',96,216),('xxhdp
         (folder/(name+'.webp')).unlink(missing_ok=True)
 # Use a dedicated adaptive icon background and splash icon.
 values=root/'values';values.mkdir(parents=True,exist_ok=True)
-(values/'wassgo_brand.xml').write_text('<resources><color name="wassgo_icon_background">#202124</color></resources>')
+(values/'wassgo_brand.xml').write_text('<resources><color name="wassgo_icon_background">#000000</color></resources>')
 for folder in root.glob('mipmap-anydpi*'):
     for name in ['ic_launcher.xml','ic_launcher_round.xml']:
         path=folder/name
@@ -59,8 +70,8 @@ for path in root.glob('values*/styles.xml'):
     if changed: tree.write(path,encoding='unicode')
 gradle=Path('android/app/build.gradle')
 s=gradle.read_text()
-s=re.sub(r'(?m)^(\s*versionCode\s+)1\b',r'\g<1>10',s)
-s=re.sub(r'(?m)^(\s*versionName\s+)"1\.0"',r'\g<1>"10.0"',s)
+s=re.sub(r'(?m)^(\s*versionCode\s+)1\b',r'\g<1>15',s)
+s=re.sub(r'(?m)^(\s*versionName\s+)"1\.0"',r'\g<1>"15.0"',s)
 gradle.write_text(s)
 
 # Explicit Android package visibility for voice engines and microphone recognition.
