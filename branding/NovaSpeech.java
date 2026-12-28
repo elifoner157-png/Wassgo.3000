@@ -101,7 +101,7 @@ public class NovaSpeech extends Plugin {
         try {
             Model m = getModel();
             if (!current(token)) { call.reject("Dinleme iptal edildi."); return; }
-            boolean dynamic = new File(modelDirectory, "graph/HCLr.fst").isFile() && new File(modelDirectory, "graph/Gr.fst").isFile();
+            boolean dynamic = (new File(modelDirectory, "graph/HCLr.fst").isFile() && new File(modelDirectory, "graph/Gr.fst").isFile()) || (new File(modelDirectory, "HCLr.fst").isFile() && new File(modelDirectory, "Gr.fst").isFile());
             try (Recognizer recognizer = dynamic ? new Recognizer(m, RATE, GRAMMAR) : new Recognizer(m, RATE)) {
                 int min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
                 if (min <= 0) throw new IOException("Mikrofon biçimi desteklenmiyor");
