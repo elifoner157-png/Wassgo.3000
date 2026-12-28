@@ -270,16 +270,9 @@ body.constellation-home .focused-profile.call-absorbed{opacity:0!important;point
 #callProjector::before{content:"";position:absolute;inset:-8px -16px;border-radius:50%;border:1px solid #67efffa0;box-shadow:0 0 15px #56f2ff50}
 #callPanel strong{display:block;color:#e4ffff;font-size:clamp(25px,6vw,35px);text-shadow:0 0 12px #33d9ff}
 #callPanel small{display:block;font-size:10px;color:#9bc6d0;margin-top:5px;letter-spacing:.06em}
-#callMic{position:fixed;z-index:10;left:50%;top:calc(50% + min(27vw,105px));transform:translateX(-50%);width:27px;height:27px;display:grid;place-items:center;padding:0;border-radius:50%;border:1px solid #6decff77;color:#b9f9ff;background:#092633b0;box-shadow:0 0 10px #53e6ff55}
-#callMic svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
-#callMic[data-state="listening"]{color:#d7ffff;box-shadow:0 0 13px #2cf1ff;animation:micBreath 2s ease-in-out infinite}
-#callMic[data-state="unavailable"]{color:#ffc69d;border-color:#ffc69d}
-#callMic.connected{top:auto;bottom:calc(15dvh + env(safe-area-inset-bottom));}
-@keyframes micBreath{50%{box-shadow:0 0 4px #2cf1ff66}}
 @keyframes callFloat{50%{transform:translateY(-4px)}}
 @keyframes callMaterialize{0%{opacity:0;transform:translate(-50%,-50%) scale(.88);clip-path:inset(75% 0 0 0)}100%{opacity:1;transform:translate(-50%,-50%) scale(1);clip-path:inset(0)}}
-@media(prefers-reduced-motion:reduce){#callPanel,#callHuman,#callMic,.call-ringing::before,.call-ringing::after{animation:none!important}}
-</style>
+@media(prefers-reduced-motion:reduce){#callPanel,#callHuman,</style>
 </head>
 <body>
 <canvas id="homeAtmosphere" aria-hidden="true"></canvas>
@@ -426,7 +419,7 @@ if(p==='calls'){action('goChats',()=>render('chat'));action('testIncoming',start
 if(p==='assistant'){action('openSettings',()=>{$('voiceSettings').hidden=!$('voiceSettings').hidden});$('greetToggle').onchange=()=>{data.greetOnOpen=$('greetToggle').checked;save()};action('listen',()=>voiceSession?stopVoice():listen());action('testVoice',testVoice);action('installVoice',installVoice);action('stopVoice',()=>stopVoice());action('quiet',()=>{data.quiet=!data.quiet;stopVoice();save();render('assistant');if(!data.quiet)greetCat(true)});action('clearMemory',()=>{if(confirm('Asistan hafızası ve yerel konuşma geçmişi silinsin mi?')){data.memory=[];data.log=[];save();render('assistant')}});syncVoiceUI()}
 
 }
-async function switchUser(u){if(state.ready&&(state.user?.uid||null)===(u?.uid||null))return;stopVoice();state.user=u||null;state.ready=true;state.verificationId='';state.sending=false;state.notice='';loadData();render('chat');if(u&&!greeted&&data.greetOnOpen&&!data.quiet)setTimeout(()=>greetCat(),850)}
+async function switchUser(u){if(state.ready&&(state.user?.uid||null)===(u?.uid||null))return;stopVoice();state.user=u||null;state.ready=true;state.verificationId='';state.sending=false;state.notice='';loadData();render('chat');if(novaSpeech?.prepare)novaSpeech.prepare().catch(()=>{});if(u&&!greeted&&data.greetOnOpen&&!data.quiet)setTimeout(()=>greetCat(),850)}
 function normalizePhone(v){let n=v.replace(/[\s().-]/g,'');if(/^05\d{9}$/.test(n))n='+90'+n.slice(1);if(/^5\d{9}$/.test(n))n='+90'+n;if(/^0090\d{10}$/.test(n))n='+'+n.slice(2);if(!/^\+[1-9]\d{7,14}$/.test(n))throw Error('Numarayı ülke koduyla yaz. Örnek: +90 5xx xxx xx xx.');return n}
 async function sendCode(){if(!auth||state.sending)return;const phone=normalizePhone($('phone').value);state.phone=phone;state.sending=true;state.verificationId='';render('chat');setNotice('Doğrulama isteği gönderiliyor…');try{await auth.signInWithPhoneNumber({phoneNumber:phone,timeout:60})}catch(e){state.sending=false;state.notice='';render('chat');throw e}setTimeout(()=>{if(state.sending&&!state.user){state.sending=false;if(state.page==='chat')render('chat');setNotice('Kod gelmediyse tekrar isteyebilirsin.')}},65000)}
 async function verifyCode(){if(!auth||!state.verificationId)return;let code=$('otp').value.trim();if(!/^\d{6}$/.test(code))throw Error('6 haneli SMS kodunu yaz.');const btn=$('verifyCode');btn.disabled=true;try{const res=await auth.confirmVerificationCode({verificationId:state.verificationId,verificationCode:code});await switchUser(res.user||(await auth.getCurrentUser()).user)}finally{if(btn.isConnected)btn.disabled=false}}
@@ -465,17 +458,14 @@ function openHomeNotes(){
 
 
 
-let callDemo=null;
+let callDemo=null,callSpeechId=0;
+const novaSpeech=cap?.Plugins?.NovaSpeech;
 const callPause=ms=>new Promise(r=>setTimeout(r,ms));
 function callLive(entry){return callDemo===entry&&state.page==='chat'&&!!state.user;}
-function markCallMic(entry,mode){
- if(!callLive(entry))return;const mic=$('callMic');if(!mic)return;
- mic.dataset.state=mode;mic.setAttribute('aria-label',mode==='listening'?'Nova dinliyor':mode==='unavailable'?'Mikrofon kullanılamıyor, yeniden denemek için dokun':'Nova dinlemeye hazırlanıyor');
-}
 function cancelCallDemo(animate=true){
- const entry=callDemo;if(!entry)return;callDemo=null;entry.recognizing=false;
+ const entry=callDemo;if(!entry)return;callDemo=null;stopCallSpeech(entry);
  stopVoice();document.body.classList.remove('nova-call-active');
- $('callPanel')?.remove();$('callBeams')?.remove();$('callMic')?.remove();
+ $('callPanel')?.remove();$('callBeams')?.remove();
  if(centeredProfile?.source===entry.source){centeredProfile.clone.classList.remove('call-absorbed','call-ringing');if(animate)centeredProfile.clone.style.opacity='1';releaseCenteredProfile(animate)}
 }
 function callCommand(text){
@@ -489,38 +479,41 @@ function finishCallDecision(entry,decision){
  if(decision==='reject'){cancelCallDemo(true);return;}
  if(entry.phase!=='ringing')return;
  entry.phase='connected';showCallPanel(entry);
- $('callMic')?.classList.add('connected');
+
+}
+function stopCallSpeech(entry){
+ entry.recognizing=false;entry.starting=false;
+ const session=entry.speechSession;entry.speechSession=0;
+ if(session)novaSpeech?.stop({session}).catch(()=>{});
+ for(const listener of entry.speechListeners||[])listener.remove().catch(()=>{});
+ entry.speechListeners=[];
 }
 async function listenForCall(entry){
- if(!callLive(entry)||entry.recognizing)return;
- if(!speech?.start){markCallMic(entry,'unavailable');return;}
- entry.recognizing=true;let unavailable=false,failures=0;
+ if(!callLive(entry)||entry.starting||entry.recognizing||document.hidden)return;
+ if(!novaSpeech?.start){error('Sessiz ses motoru bulunamadı.');return;}
+ const session=++callSpeechId;entry.speechSession=session;entry.starting=true;entry.speechListeners=[];
+ const active=()=>callLive(entry)&&entry.speechSession===session;
  try{
-  let available=await speech.available();if(!callLive(entry))return;
-  if(!available.available){unavailable=true;return;}
-  let perm=await speech.checkPermissions();if(!callLive(entry))return;
+  let perm=await speech.checkPermissions();if(!active())return;
   if(perm.speechRecognition!=='granted')perm=await speech.requestPermissions();
-  if(!callLive(entry))return;
-  if(perm.speechRecognition!=='granted'){unavailable=true;return;}
-  while(callLive(entry)&&entry.recognizing){
-   if(document.hidden||speaking){markCallMic(entry,'waiting');await callPause(250);continue;}
-   markCallMic(entry,'listening');micActive=true;
-   try{
-    const response=await deadline(speech.start({language:'tr-TR',maxResults:3,popup:false,partialResults:false}),26000,'recognition watchdog');
-    if(!callLive(entry))break;
-    if(!document.hidden){const decision=(response?.matches||[]).map(callCommand).find(Boolean);if(decision)finishCallDecision(entry,decision);}
-    failures=0;
-   }catch(e){
-    if(!callLive(entry))break;
-    const msg=String(e?.message||e);
-    if(/permission|izin|not allowed|not available|not supported/i.test(msg)){unavailable=true;break;}
-    if(/watchdog/i.test(msg))try{await deadline(speech.stop(),1500,'stop timeout')}catch{}
-    failures=/no match|speech timeout|no speech/i.test(msg)?0:Math.min(failures+1,5);
-   }finally{if(callDemo===entry)micActive=false;}
-   if(callLive(entry)){markCallMic(entry,'waiting');await callPause(180+failures*210);}
-  }
- }catch(e){unavailable=true;console.warn('Call voice unavailable',e);}
- finally{entry.recognizing=false;if(callLive(entry))markCallMic(entry,unavailable?'unavailable':'waiting');}
+  if(!active())return;
+  if(perm.speechRecognition!=='granted')throw Error('Mikrofon izni gerekli.');
+  if(document.hidden)return;
+  const result=await novaSpeech.addListener('result',event=>{
+   if(!active()||document.hidden||speaking||entry.announcing||event.session!==session)return;
+   const decision=callCommand(event.text);if(decision)finishCallDecision(entry,decision);
+  });
+  if(!active()){await result.remove();return;}entry.speechListeners.push(result);
+  const failure=await novaSpeech.addListener('voiceError',event=>{
+   if(!active()||event.session!==session)return;
+   stopCallSpeech(entry);error('Ses tanıma kesildi. Nova’ya dokunarak tekrar başlatabilirsin.');
+  });
+  if(!active()){await failure.remove();return;}entry.speechListeners.push(failure);
+  await novaSpeech.start({session,armed:!entry.announcing&&!speaking});
+  if(!active()){await novaSpeech.stop({session});return;}
+  entry.recognizing=true;
+ }catch(e){if(active()){stopCallSpeech(entry);error(e?.message||'Ses tanıma başlatılamadı.');}}
+ finally{if(active())entry.starting=false;}
 }
 function bindCallTouch(el,entry,allowAccept){
  let timer=0,held=false;
@@ -553,15 +546,18 @@ function drawCallBeams(){
 }
 async function startTestCall(){
  if(!state.user)return;render('chat');const source=[...document.querySelectorAll('#sampleChats .star-bubble')].find(b=>b.dataset.sampleName==='Zeynep');if(!source){error('Örnek profil bulunamadı.');return;}
- const entry={source,phase:'ringing',recognizing:false};callDemo=entry;document.body.classList.add('nova-call-active');stopVoice();
+ const entry={source,phase:'ringing',recognizing:false,announcing:true};callDemo=entry;document.body.classList.add('nova-call-active');stopVoice();
  const beam=node('canvas','');beam.id='callBeams';beam.setAttribute('aria-hidden','true');document.body.append(beam);
  await callPause(380);if(!callLive(entry))return;
  centerHomeProfile(source,'Zeynep');
  if(centeredProfile?.source===source){const clone=centeredProfile.clone;clone.classList.add('call-ringing');clone.setAttribute('aria-label','Zeynep, test araması. Sesli cevap ver. Dokunarak kabul veya uzun basarak reddet.');bindCallTouch(clone,entry,true);}
- const mic=node('button','');mic.id='callMic';mic.type='button';mic.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6"/></svg>';mic.onclick=()=>listenForCall(entry);document.body.append(mic);markCallMic(entry,'waiting');
  await callPause(460);if(!callLive(entry))return;
+ // Start the silent audio stream before the announcement, but discard audio until Nova finishes.
+ await listenForCall(entry);if(!callLive(entry))return;
  if(entry.phase==='ringing'&&!data.quiet)await speakReply((data.name||'Elif')+', Zeynep seni görüntülü arıyor.',voiceEpoch);
- if(callLive(entry))await listenForCall(entry);
+ if(!callLive(entry))return;entry.announcing=false;
+ if(entry.recognizing)await novaSpeech.setArmed({session:entry.speechSession,armed:true}).catch(()=>{});
+ else if(!document.hidden&&!entry.starting)await listenForCall(entry);
 }
 
 let centeredProfile=null;
@@ -799,7 +795,7 @@ async function listen(){if(data.quiet||voiceSession||document.hidden)return;if(!
 try{const available=await speech.available();if(!active())return;if(!available.available)throw Error('Cihazda ses tanıma bulunamadı.');let perm=await speech.checkPermissions();if(!active())return;if(perm.speechRecognition!=='granted')perm=await speech.requestPermissions();if(!active())return;if(perm.speechRecognition!=='granted')throw Error('Mikrofon izni verilmedi.');let ok=await speakReply('Seni dinliyorum. Nasıl gidiyor?',token);if(!ok)throw Error(voiceFault||'Türkçe ses motorunu kontrol et.');
 while(active()&&Date.now()<limit){voiceStatus('🎙 Dinleniyor…');micActive=true;let result;try{result=await speech.start({language:'tr-TR',maxResults:1,popup:false,partialResults:false})}finally{if(token===voiceEpoch)micActive=false}if(!active())return;const v=result?.matches?.[0]?.trim();if(!v){stopVoice('Ses algılanmadı. Yeniden başlatabilirsin.');return}const {reply,end,page}=respond(v);if($('lastReply'))$('lastReply').textContent=reply;ok=await speakReply(reply,token);if(!active())return;if(!ok){stopVoice(voiceFault||'Türkçe ses motoru kullanılamıyor.');return}if(end){stopVoice(data.quiet?'Sessiz mod açık':'Görüşme tamamlandı.');if(page)render(page);else if(data.quiet)render('assistant');return}await new Promise(r=>setTimeout(r,350))}
 if(active())stopVoice('Görüşme süresi doldu. Yeniden başlatabilirsin.')}catch(e){if(token===voiceEpoch){stopVoice(voiceFault||'Sesli görüşme durdu.');error(e)}}}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopVoice();else if(callDemo){if(!callDemo.recognizing&&!speaking)listenForCall(callDemo)}else if(state.user&&data.greetOnOpen&&!data.quiet)setTimeout(()=>greetCat(),700)});document.addEventListener('focusin',e=>{if(e.target?.matches?.('input,select,textarea'))document.body.classList.add('keyboard')});document.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement?.matches?.('input,select,textarea'))document.body.classList.remove('keyboard')},150));if(typeof setInterval==='function')setInterval(animatePet,42);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(callDemo)stopCallSpeech(callDemo);stopVoice();}else if(callDemo){if(!callDemo.recognizing&&!speaking)listenForCall(callDemo)}else if(state.user&&data.greetOnOpen&&!data.quiet)setTimeout(()=>greetCat(),700)});document.addEventListener('focusin',e=>{if(e.target?.matches?.('input,select,textarea'))document.body.classList.add('keyboard')});document.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement?.matches?.('input,select,textarea'))document.body.classList.remove('keyboard')},150));if(typeof setInterval==='function')setInterval(animatePet,42);
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>render(b.dataset.page));$('homeBrand').onclick=()=>{if(state.user)render(state.page==='chat'?'inbox':'chat')};$('homeBrand').onkeydown=e=>{if(state.user&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('homeBrand').click()}};$('topProfile').onclick=()=>render('profile');$('topSettings').onclick=()=>{render('profile');$('appearanceSettings')?.scrollIntoView?.({block:'start'})};$('pet').onclick=()=>{if(callDemo){listenForCall(callDemo);return;}render('assistant');greetCat()};
 loadData();render('chat');
 async function init(){
