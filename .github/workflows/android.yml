@@ -53,7 +53,8 @@ jobs:
         run: |
           curl --fail --location --retry 3 --max-time 180 https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip -o "$RUNNER_TEMP/nova-tr.zip"
           unzip -q "$RUNNER_TEMP/nova-tr.zip" -d "$RUNNER_TEMP/nova-model"
-          test -f "$RUNNER_TEMP/nova-model/vosk-model-small-tr-0.3/am/final.mdl"
+          MODEL="$RUNNER_TEMP/nova-model/vosk-model-small-tr-0.3"
+          test -f "$MODEL/final.mdl" && test -f "$MODEL/mfcc.conf" && test -f "$MODEL/Gr.fst" && test -f "$MODEL/HCLr.fst"
           mkdir -p android/app/src/main/assets
           mv "$RUNNER_TEMP/nova-model/vosk-model-small-tr-0.3" android/app/src/main/assets/nova-tr-0.3
 
