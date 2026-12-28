@@ -13,9 +13,9 @@ const bell=(x,c,r)=>Math.exp(-(((x-c)/r)**2));
 function signals(o){
  const t=o.reducedMotion?0:(o.time||0);
  const walk=o.reducedMotion?0:clamp(o.walk||0,0,1);
- const blink= Math.max(0,1-Math.abs(((t+.34)%5.7)-5.44)/.17);
+ const blink=o.alert?0:Math.max(0,1-Math.abs(((t+.34)%5.7)-5.44)/.17);
  const mouth=o.talking&&!o.reducedMotion?clamp(.25+.55*Math.abs(Math.sin(t*10.5))+.18*Math.sin(t*18.3),0,1):0;
- return {t,walk,blink:o.reducedMotion?0:blink,mouth,head:o.reducedMotion?0:Math.sin(t*.92)*.024+(o.listening?-.024:0),ear:o.reducedMotion?0:Math.sin(t*1.3)*.015+Math.max(0,Math.sin(t*.55)-.91)*.14,tail:o.reducedMotion?0:Math.sin(t*2.1)*.026,breath:o.reducedMotion?0:Math.sin(t*1.85)*.009};
+ return {t,walk,blink:o.reducedMotion?0:blink,mouth,head:o.reducedMotion?0:Math.sin(t*.92)*.024+(o.listening?-.024:0),ear:o.reducedMotion?0:Math.sin(t*1.3)*.015+Math.max(0,Math.sin(t*.55)-.91)*.14+(o.alert?.048*Math.sin(t*7.1)+.021:0),tail:o.reducedMotion?0:Math.sin(t*2.1)*.026,breath:o.reducedMotion?0:Math.sin(t*1.85)*.009};
 }
 function deform(u,v,s,moving){
  let x=u,y=v;
@@ -134,6 +134,14 @@ function paint(canvas,o={}){
    drawRig(ctx,rig,s,false,size,x,y,o.direction,1-k);
    drawRig(ctx,rig,s,true,size,x,y,o.direction,k);
  }else if(ready()){crop(ctx,s.walk>.5?14:6,x-size/2,y-size,size,size)}else if(old.complete&&old.naturalWidth>0){ctx.drawImage(old,x-size/2,y-size,size,size)}else return false;
+ if(o.alert){
+   const eyeCoords=[[194/320,72/320],[229/320,72/320]].map(([u,v])=>{const p=deform(u,v,s,false);return [x-size/2+p[0]*size,y-size+p[1]*size*(1+s.breath)]});
+   canvas._wgCallEyes=eyeCoords;
+   ctx.save();ctx.globalCompositeOperation='source-atop';
+   const pulse=o.reducedMotion?.85:.74+.22*Math.sin(s.t*4.8);
+   for(const [ex,ey] of eyeCoords){const radius=Math.max(2,size*.069),g=ctx.createRadialGradient(ex,ey,0,ex,ey,radius);g.addColorStop(0,'rgba(236,255,255,'+pulse+')');g.addColorStop(.22,'rgba(124,248,255,'+(pulse*.83)+')');g.addColorStop(1,'rgba(22,192,255,0)');ctx.fillStyle=g;ctx.fillRect(ex-radius,ey-radius,radius*2,radius*2);}
+   ctx.restore();
+ }else canvas._wgCallEyes=null;
  if(!o.reducedMotion){
    ctx.save();ctx.globalCompositeOperation='source-atop';ctx.fillStyle='rgba(0,229,255,0.22)';
    for(let r=-4+(s.t*10)%4;r<height;r+=4)ctx.fillRect(0,r,width,1);ctx.restore();
