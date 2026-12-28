@@ -183,13 +183,14 @@ body[data-page=chat] .chatrow .avatar.demo-4{background:radial-gradient(ellipse 
 @media(prefers-reduced-motion:reduce){
   .wg-launch-art,.wg-launch-halo,.wg-launch-ring,.wg-launch-wordmark{animation:none}
   .wg-launch-ring{display:none}
-  .wg-launch{animation-duration:.01s;animation-delay:1.2s}
+  .wg-launch{animation:wg-launch-away .01s 1.2s ease-in-out both!important}
 }
 
 </style>
 </head>
 <body>
-<div class="wg-launch" aria-hidden="true"><div class="wg-launch-art"><div class="wg-launch-halo"></div><div class="wg-launch-ring wg-launch-ring-a"></div><div class="wg-launch-ring wg-launch-ring-b"></div><img class="wg-launch-emblem" src="branding/wassgo-emblem.webp" alt="" width="558" height="374" fetchpriority="high"><img class="wg-launch-wordmark" src="branding/wassgo-wordmark.webp" alt="" width="533" height="109" fetchpriority="high"></div></div>
+<div id="wg-launch-overlay" class="wg-launch" aria-hidden="true"><div class="wg-launch-art"><div class="wg-launch-halo"></div><div class="wg-launch-ring wg-launch-ring-a"></div><div class="wg-launch-ring wg-launch-ring-b"></div><img class="wg-launch-emblem" src="branding/wassgo-emblem.webp" alt="" width="558" height="374" fetchpriority="high"><img class="wg-launch-wordmark" src="branding/wassgo-wordmark.webp" alt="" width="533" height="109" fetchpriority="high"></div></div>
+<script>setTimeout(function(){document.getElementById("wg-launch-overlay")?.remove()},3200);</script>
 
 <canvas id="homeAtmosphere" aria-hidden="true"></canvas>
 <header><div class="brand"><span>Wass<b>Go</b></span></div><div class="header-actions"><button id="topProfile" aria-label="Profil"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2c0-6 16-6 16 0v2"/></svg></button><button id="topSettings" aria-label="Ayarlar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 2.5 2 .9 2.2-1.3 2.8 2.8-1.3 2.2.9 2 2.5.6v4l-2.5.6-.9 2 1.3 2.2-2.8 2.8-2.2-1.3-2 .9-.6 2.5h-4l-.6-2.5-2-.9-2.2 1.3-2.8-2.8 1.3-2.2-.9-2L1 15.7v-4l2.5-.6.9-2L3.1 6.9l2.8-2.8 2.2 1.3 2-.9z" transform="translate(1 0) scale(.91)"/></svg></button></div></header>
