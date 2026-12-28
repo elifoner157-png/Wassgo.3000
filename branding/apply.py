@@ -75,8 +75,8 @@ for path in root.glob('values*/styles.xml'):
     if changed: tree.write(path,encoding='unicode')
 gradle=Path('android/app/build.gradle')
 s=gradle.read_text()
-s=re.sub(r'(?m)^(\s*versionCode\s+)1\b',r'\g<1>22',s)
-s=re.sub(r'(?m)^(\s*versionName\s+)"1\.0"',r'\g<1>"22.0"',s)
+s=re.sub(r'(?m)^(\s*versionCode\s+)1\b',r'\g<1>23',s)
+s=re.sub(r'(?m)^(\s*versionName\s+)"1\.0"',r'\g<1>"23.0"',s)
 gradle.write_text(s)
 
 # Explicit Android package visibility for voice engines and microphone recognition.
@@ -107,3 +107,10 @@ if activity.exists():
         activity.write_text(code)
 else:
     raise RuntimeError('MainActivity is missing')
+
+# Local video-call test signal: completely procedural, no personal images.
+test_media=Path('www/test-media')
+test_media.mkdir(parents=True,exist_ok=True)
+clip=base64.b64decode(Path('branding/call-demo.mp4.b64').read_text().strip(),validate=True)
+assert clip[4:8] == b'ftyp', 'Invalid local test MP4'
+(test_media/'call-demo.mp4').write_bytes(clip)
