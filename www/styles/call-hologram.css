@@ -1,0 +1,18 @@
+
+
+/* V24: open-air holographic call, no modal or visible command buttons. */
+#callBeams{position:fixed;inset:0;width:100%;height:100%;z-index:5;pointer-events:none}
+body.constellation-home .focused-profile.call-ringing .avatar{position:relative;box-shadow:0 0 0 2px #c8ffff,0 0 18px #73eaff,0 0 44px #29dfff89}
+body.constellation-home .focused-profile.call-ringing::before,body.constellation-home .focused-profile.call-ringing::after{content:"";position:absolute;left:50%;top:0;width:100%;aspect-ratio:1;border:1px solid #6cecff;box-shadow:0 0 10px #76eaff88;border-radius:50%;transform:translateX(-50%) scale(1.1);pointer-events:none;animation:callHalo 2.4s ease-out infinite}
+body.constellation-home .focused-profile.call-ringing::after{animation-delay:1.2s}
+@keyframes callHalo{0%{opacity:.85;transform:translateX(-50%) scale(1.05)}100%{opacity:0;transform:translateX(-50%) scale(1.85)}}
+body.constellation-home .focused-profile.call-absorbed{opacity:0!important;pointer-events:none!important;visibility:hidden}
+#callPanel{position:fixed;top:48%;left:50%;transform:translate(-50%,-50%);width:min(59vw,260px);z-index:9;text-align:center;pointer-events:none;animation:callMaterialize .8s cubic-bezier(.16,.84,.28,1) both}
+#callHuman{position:relative;display:block;width:100%;height:min(43dvh,330px);object-fit:contain;object-position:center bottom;filter:drop-shadow(0 0 10px #26dfffa0);animation:callFloat 4s ease-in-out infinite;pointer-events:auto;touch-action:manipulation}
+#callProjector{position:relative;margin:-13px auto 7px;width:84%;height:27px;border:2px solid #a8ffff;border-radius:50%;background:radial-gradient(ellipse,#e0ffffba 0%,#12e4ff70 24%,#062a3b45 54%,#84faff 61%,#234d5e60 65%,transparent 72%);box-shadow:0 0 25px #00eaffaa,inset 0 0 12px #42e1ffb0}
+#callProjector::before{content:"";position:absolute;inset:-8px -16px;border-radius:50%;border:1px solid #67efffa0;box-shadow:0 0 15px #56f2ff50}
+#callPanel strong{display:block;color:#e4ffff;font-size:clamp(25px,6vw,35px);text-shadow:0 0 12px #33d9ff}
+#callPanel small{display:block;font-size:10px;color:#9bc6d0;margin-top:5px;letter-spacing:.06em}
+@keyframes callFloat{50%{transform:translateY(-4px)}}
+@keyframes callMaterialize{0%{opacity:0;transform:translate(-50%,-50%) scale(.88);clip-path:inset(75% 0 0 0)}100%{opacity:1;transform:translate(-50%,-50%) scale(1);clip-path:inset(0)}}
+@media(prefers-reduced-motion:reduce){#callPanel,#callHuman,

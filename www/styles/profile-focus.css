@@ -1,0 +1,5 @@
+
+
+/* V20: independent, continuous profile movement without changing Nova or the background. */
+body.constellation-home .constellation.is-drifting .chatrow.star-bubble{left:0;top:0;will-change:transform,opacity;transition:none;touch-action:manipulation}
+@media(prefers-reduced-motion:reduce){body.constellation-home .constellation.is-drifting .chatrow.star-bubble{will-change:auto}}

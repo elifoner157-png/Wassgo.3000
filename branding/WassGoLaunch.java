@@ -25,7 +25,11 @@ final class WassGoLaunch extends View {
         if (getParent() instanceof ViewGroup) ((ViewGroup)getParent()).removeView(this);
     };
 
-    static void show(Activity activity) {
+    private static boolean shownInProcess;
+
+    static synchronized void show(Activity activity) {
+        if (shownInProcess) return;
+        shownInProcess = true;
         WassGoLaunch launch = new WassGoLaunch(activity);
         activity.addContentView(launch, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -100,3 +104,4 @@ final class WassGoLaunch extends View {
         super.onDetachedFromWindow();
     }
 }
+

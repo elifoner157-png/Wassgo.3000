@@ -3,7 +3,7 @@ name: WassGo Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/wassgo-v30-modular]
 
 jobs:
   build:
@@ -20,6 +20,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+
+      - name: Check V30 web structure and lifecycle
+        run: node --test tests/check-structure.cjs
+        if: ${{ hashFiles('tests/check-structure.cjs') != '' }}
 
       - name: Install Android SDK
         run: |
@@ -92,3 +96,4 @@ jobs:
       - name: Cleanup
         if: always()
         run: rm -f "$RUNNER_TEMP/wassgo.jks"
+

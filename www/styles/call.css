@@ -1,0 +1,8 @@
+
+
+/* V22: the chosen avatar floats above the live constellation, without an overlay or card. */
+body.constellation-home .chatrow.profile-is-selected{visibility:hidden!important;pointer-events:none!important}
+body.constellation-home .chatrow.focused-profile{position:fixed;left:0;top:0;z-index:8;width:var(--focused-width);max-width:none;min-height:0;min-width:0;height:auto;margin:0;opacity:1;pointer-events:auto;transform-origin:center;transition:transform .46s cubic-bezier(.19,.82,.25,1),opacity .18s ease;will-change:transform}
+body.constellation-home .focused-profile .avatar{box-shadow:0 0 0 1px #acf1ff85,0 0 15px #58d9f06b,inset 0 0 10px #88e5fa50}
+body.constellation-home .focused-profile:focus-visible{outline:1px solid #aef5ff;outline-offset:5px;border-radius:22px}
+@media(prefers-reduced-motion:reduce){body.constellation-home .chatrow.focused-profile{transition:none!important}}

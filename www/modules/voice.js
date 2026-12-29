@@ -1,0 +1,45 @@
+'use strict';
+function voiceStatus(t){if($('voiceStatus'))$('voiceStatus').textContent=t}
+function syncVoiceUI(){if($('listen')){$('listen').disabled=data.quiet;$('listen').classList.toggle('listening',voiceSession);$('listen').setAttribute?.('aria-label',voiceSession?'Sesli sohbeti bitir':'Sesli sohbeti başlat')}if($('stopVoice'))$('stopVoice').disabled=!voiceSession;document.querySelector('.holo')?.classList.toggle('speaking',speaking);$('wave')?.classList.toggle('active',speaking||voiceSession)}
+function deadline(p,ms,label){let timer;return Promise.race([Promise.resolve(p),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(label)),ms)})]).finally(()=>{if(typeof clearTimeout==='function')clearTimeout(timer)})}
+function stopVoice(message='Konuşma sona erdi.'){voiceEpoch++;voiceSession=false;const wasMic=micActive;micActive=false;speaking=false;window.speechSynthesis?.cancel?.();if(tts?.stop)ttsStopPending=ttsStopPending.catch(()=>{}).then(()=>deadline(tts.stop(),2500,'Ses durdurma gecikti.')).catch(()=>{});if(wasMic&&speech)speechStopPending=speechStopPending.catch(()=>{}).then(()=>deadline(speech.stop(),2500,'Mikrofon durdurma gecikti.')).catch(()=>{});syncVoiceUI();voiceStatus(data.quiet?'Sessiz mod açık':message)}
+async function nativeSpeak(reply,token){
+ if(!tts?.speak)throw Error('Android ses motoru bulunamadı.');
+ await ttsStopPending;if(token!==voiceEpoch)throw Error('İptal edildi.');
+ let tags=['tr-TR','tr'];
+ if(tts.getSupportedLanguages){try{const r=await deadline(tts.getSupportedLanguages(),2500,'Ses motoru henüz hazır değil.');const languages=r?.languages;if(Array.isArray(languages)&&languages.length){const turkish=languages.filter(x=>/^tr(?:[-_]|$)/i.test(x));if(!turkish.length)throw Error('Türkçe ses paketi bulunamadı.');tags=[...new Set(['tr-TR',...turkish,'tr'])]}}catch(e){if(String(e?.message).includes('Türkçe ses paketi'))throw e}}
+ let error;
+ for(const lang of tags){if(token!==voiceEpoch||!isForeground())throw Error('İptal edildi.');try{
+  await deadline(tts.speak({text:reply,lang,rate:.95,pitch:1.05,volume:1,queueStrategy:0}),Math.max(15000,reply.length*135),'Ses motoru yanıt vermedi.');return;
+ }catch(e){error=e;if(String(e?.message).includes('yanıt vermedi')){try{await deadline(tts.stop(),1500,'Durdurulamadı.')}catch{}break}}}
+ throw error||Error('Türkçe ses motoru kullanılamıyor.');
+}
+async function webSpeak(reply,token){
+ const synth=window.speechSynthesis,U=window.SpeechSynthesisUtterance;
+ if(!synth||!U)throw Error('Yedek ses motoru bulunamadı.');
+ const voices=synth.getVoices?.()||[], voice=voices.find(v=>/^tr(?:[-_]|$)/i.test(v.lang)&&v.localService)||voices.find(v=>/^tr(?:[-_]|$)/i.test(v.lang));
+ if(voices.length&&!voice)throw Error('Türkçe ses paketi bulunamadı.');
+ if(token!==voiceEpoch||!isForeground())throw Error('İptal edildi.');
+ await deadline(new Promise((resolve,reject)=>{const u=new U(reply);u.lang='tr-TR';if(voice)u.voice=voice;u.rate=.95;u.pitch=1.05;u.volume=1;u.onend=resolve;u.onerror=e=>reject(Error(String(e.error||'Yedek ses hatası')));synth.speak(u)}),Math.max(15000,reply.length*135),'Yedek ses motoru yanıt vermedi.');
+}
+async function speakReply(reply,token){
+ if(token!==voiceEpoch||!isForeground())return false;
+ speaking=true;syncVoiceUI();voiceStatus('Konuşuyor…');voiceFault='';
+ try{try{await nativeSpeak(reply,token)}catch(e){if(token!==voiceEpoch||!isForeground())return false;try{await webSpeak(reply,token)}catch{throw e}}if(token!==voiceEpoch)return false;voiceFault='';voiceStatus('Konuşmaya hazır');return true}
+ catch(e){if(token===voiceEpoch){voiceFault=/Türkçe ses paketi/.test(String(e?.message))?'Türkçe ses paketi eksik. Türkçe ses ayarını aç.':'Ses çıkışı çalışmadı. Medya sesini ve Türkçe ses motorunu kontrol et.';voiceStatus(voiceFault);console.warn('WassGo voice:',e?.message||e)}return false}
+ finally{if(token===voiceEpoch){speaking=false;syncVoiceUI()}}
+}
+async function greetCat(force=false){
+ if(v26Exit||callDemo||!isForeground()||data.quiet||!data.greetOnOpen&&!force||voiceSession||speaking||greetPending||!force&&greeted&&Date.now()-lastGreeting<60000)return;
+ greetPending=true;const token=voiceEpoch;
+ try{const ok=await speakReply('Merhaba! Ben buradayım. Bugün nasılsın?',token);if(ok){greeted=true;lastGreeting=Date.now()}}finally{greetPending=false}
+}
+async function testVoice(){
+ stopVoice();data.quiet=false;save();render('assistant');
+ const token=voiceEpoch;const reply='Merhaba! Sesimi duyuyor musun? Ben buradayım.';if($('lastReply'))$('lastReply').textContent=reply;
+ const ok=await speakReply(reply,token);if(ok)voiceStatus('Ses testi tamamlandı. Duyamadıysan medya sesini yükselt.');
+}
+async function installVoice(){
+ stopVoice();if(tts?.openInstall){try{await tts.openInstall();voiceStatus('Türkçe ses paketini kurup geri dön ve Sesini dene düğmesine bas.');return}catch{}}
+ voiceStatus('Telefon ayarlarından Metin okuma / Metinden sese bölümünü aç; Türkçe ses motorunu seç ve medya sesini kontrol et.');
+}
