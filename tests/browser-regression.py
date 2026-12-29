@@ -9,7 +9,7 @@ MOCK="""(() => {
  const messages=[{id:'m1',data:{senderId:other,text:'Deneme mesajı',createdAt:1700000000000}}];
  const auth={addListener:async()=>({remove:async()=>{}}),getCurrentUser:async()=>({user:{uid,phoneNumber:'+900000000000'}}),signOut:async()=>{}};
  const db={addCollectionSnapshotListener:async(o,fn)=>{let id=String(++ids);listeners[id]=fn;queueMicrotask(()=>fn({snapshots:o.reference==='chats'?[{id:[uid,other].sort().join(':'),data:{members:[uid,other]}}]:messages}));return {callbackId:id}},removeSnapshotListener:async({callbackId})=>{delete listeners[callbackId]},getCollection:async()=>({snapshots:messages}),addDocument:async(o)=>{testEvents.sent.push(o)},setDocument:async()=>{}};
- const speech={available:async()=>({available:true}),checkPermissions:async()=>({speechRecognition:'granted'}),requestPermissions:async()=>({speechRecognition:'granted'}),start:()=>{testEvents.voice++;return new Promise(()=>{})},stop:async()=>{testEvents.stops++}};
+ let pendingSpeech=null; const speech={available:async()=>({available:true}),checkPermissions:async()=>({speechRecognition:'granted'}),requestPermissions:async()=>({speechRecognition:'granted'}),start:()=>{testEvents.voice++;return new Promise(resolve=>{pendingSpeech=resolve})},stop:async()=>{testEvents.stops++;const resolve=pendingSpeech;pendingSpeech=null;resolve?.({matches:[]})}};
  const tts={getSupportedLanguages:async()=>({languages:['tr-TR']}),speak:async()=>{},stop:async()=>{}};
  const native={prepare:async()=>{},start:async()=>{},stop:async()=>{},setArmed:async()=>{},setMode:async()=>{},addListener:async()=>({remove:async()=>{}})};
  window.Capacitor={Plugins:{FirebaseAuthentication:auth,FirebaseFirestore:db,SpeechRecognition:speech,TextToSpeech:tts,NovaSpeech:native,App:{addListener:async(_,fn)=>{testEvents.app=fn;return {remove:async()=>{}}}}}};
@@ -42,7 +42,7 @@ with sync_playwright() as pw:
  assert page.evaluate("testEvents.sent[0].data.text")=='Kaybolmaması gereken taslak'
  assert page.locator('#msg').input_value()==''
  # Voice activity stops on background, resumes once on foreground.
- page.evaluate("render('assistant');listen()");page.wait_for_function("testEvents.voice===1")
+ page.evaluate("()=>{render('assistant');void listen()}");page.wait_for_function("testEvents.voice===1")
  page.evaluate("testEvents.app({isActive:false});testEvents.app({isActive:false})")
  page.wait_for_function("testEvents.stops===1")
  page.evaluate("testEvents.app({isActive:true});testEvents.app({isActive:true})")
