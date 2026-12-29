@@ -21,6 +21,6 @@ function animatePet(){
    }
  }
  walkBlend=reduced?0:walkBlend+(walk-walkBlend)*.24;
- if(window.WassGoHologram)window.WassGoHologram.paint(canvas,{time:reduced?0:(now%3600000)/1000,walk:walkBlend,direction,offset,reducedMotion:reduced,talking:speaking&&!reduced,listening:voiceSession&&!speaking,alert:!!callDemo||document.body.classList.contains("v26-messaging")});if(callDemo)drawCallBeams();
+ if(window.WassGoHologram)window.WassGoHologram.paint(canvas,{time:reduced?0:(now%3600000)/1000,walk:walkBlend,direction,offset,reducedMotion:reduced,talking:mouthSpeaking&&!reduced,listening:voiceSession&&!speaking,alert:!!callDemo||document.body.classList.contains("v26-messaging")});if(callDemo)drawCallBeams();
 }
 

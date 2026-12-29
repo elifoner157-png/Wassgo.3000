@@ -10,7 +10,8 @@ MOCK="""(() => {
  const auth={addListener:async()=>({remove:async()=>{}}),getCurrentUser:async()=>({user:{uid,phoneNumber:'+900000000000'}}),signOut:async()=>{}};
  const db={addCollectionSnapshotListener:async(o,fn)=>{let id=String(++ids);listeners[id]=fn;queueMicrotask(()=>fn({snapshots:o.reference==='chats'?[{id:[uid,other].sort().join(':'),data:{members:[uid,other]}}]:messages}));return {callbackId:id}},removeSnapshotListener:async({callbackId})=>{delete listeners[callbackId]},getCollection:async()=>({snapshots:messages}),addDocument:async(o)=>{testEvents.sent.push(o)},setDocument:async()=>{}};
  let pendingSpeech=null; const speech={available:async()=>({available:true}),checkPermissions:async()=>({speechRecognition:'granted'}),requestPermissions:async()=>({speechRecognition:'granted'}),start:()=>{testEvents.voice++;return new Promise(resolve=>{pendingSpeech=resolve})},stop:async()=>{testEvents.stops++;const resolve=pendingSpeech;pendingSpeech=null;resolve?.({matches:[]})}};
- const tts={getSupportedLanguages:async()=>({languages:['tr-TR']}),speak:async(o)=>{testEvents.spoken.push(o.text);if(o.text.startsWith("Merhaba! Ben buradayım"))await new Promise(r=>setTimeout(r,800))},stop:async()=>{}};
+ const playbackListeners=new Set();testEvents.emitPlayback=id=>playbackListeners.forEach(fn=>fn({id}));
+ const tts={getSupportedLanguages:async()=>({languages:['tr-TR']}),addListener:async(name,fn)=>{if(name==='wassGoPlaybackStart')playbackListeners.add(fn);return {remove:async()=>playbackListeners.delete(fn)}},speak:async(o)=>{testEvents.spoken.push(o.text);const home=o.text.startsWith("Merhaba! Ben buradayım");if(home)await new Promise(r=>{testEvents.releaseHomeStart=r});testEvents.emitPlayback(o.wassGoSpeechId);if(home)await new Promise(r=>setTimeout(r,800))},stop:async()=>{}};
  const native={prepare:async()=>{},start:async()=>{},stop:async()=>{},setArmed:async()=>{},setMode:async()=>{},addListener:async()=>({remove:async()=>{}})};
  window.Capacitor={Plugins:{FirebaseAuthentication:auth,FirebaseFirestore:db,SpeechRecognition:speech,TextToSpeech:tts,NovaSpeech:native,App:{addListener:async(_,fn)=>{testEvents.app=fn;return {remove:async()=>{}}}}}};
  if(!localStorage.getItem('wg:'+uid))localStorage.setItem('wg:'+uid,JSON.stringify({name:'Test',notes:['korunacak not'],memory:['korunacak hafıza'],greetOnOpen:false}));
@@ -68,8 +69,16 @@ with sync_playwright() as pw:
  page.reload();page.wait_for_function("state.ready && state.user && document.querySelector('#miniCat')")
  page.evaluate("()=>{window.jawFrames=[];const paint=WassGoHologram.paint;WassGoHologram.paint=(c,o)=>{if(c?.id==='miniCat')jawFrames.push(WassGoHologram.signals(o).mouth);return paint(c,o)}}")
  page.wait_for_function("testEvents.spoken.some(x=>x.startsWith('Merhaba! Ben buradayım'))",timeout=12000)
- page.wait_for_function("jawFrames.some(x=>x>0)")
- page.wait_for_function("greeted && !speaking")
+ page.wait_for_function("typeof testEvents.releaseHomeStart==='function'")
+ assert page.evaluate("speaking && !mouthSpeaking && jawFrames.every(x=>x===0)")
+ page.evaluate("testEvents.emitPlayback('stale-request')")
+ assert page.evaluate("!mouthSpeaking")
+ page.wait_for_timeout(300)
+ assert page.evaluate("jawFrames.every(x=>x===0)")
+ page.evaluate("()=>{testEvents.releaseHomeStart()}")
+ page.wait_for_function("mouthSpeaking && jawFrames.some(x=>x>0)")
+ page.wait_for_function("greeted && !speaking && !mouthSpeaking")
+ page.wait_for_function("jawFrames.at(-1)===0")
  greeting_count=page.evaluate("testEvents.spoken.length")
  page.evaluate("testEvents.app({isActive:false});testEvents.app({isActive:true})")
  page.wait_for_timeout(1200)
@@ -84,4 +93,3 @@ with sync_playwright() as pw:
  assert not errors,errors
  print('V30: profile, notes/memory, thread/draft, recreate, send, voice suspend/resume, hologram demo, call demo, restored home greeting, jaw motion, warm resume, quiet mode: PASS')
  browser.close()
-

@@ -3,7 +3,7 @@ name: WassGo Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/wassgo-v30-modular, feature/wassgo-v30-1-core, feature/wassgo-v30-2-home-greeting]
+    branches: [main, feature/wassgo-v30-modular, feature/wassgo-v30-1-core, feature/wassgo-v30-2-home-greeting, feature/wassgo-v30-3-voice-sync]
 
 jobs:
   build:
@@ -36,7 +36,9 @@ jobs:
           "$MANAGER" --sdk_root="$SDK" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Install dependencies
-        run: npm install
+        run: |
+          npm install
+          python3 branding/patch_tts.py
 
       - name: Create Android project
         run: npx cap add android
@@ -99,7 +101,7 @@ jobs:
 
 
   browser-regression:
-    if: github.ref == 'refs/heads/feature/wassgo-v30-1-core' || github.ref == 'refs/heads/feature/wassgo-v30-2-home-greeting'
+    if: github.ref == 'refs/heads/feature/wassgo-v30-1-core' || github.ref == 'refs/heads/feature/wassgo-v30-2-home-greeting' || github.ref == 'refs/heads/feature/wassgo-v30-3-voice-sync'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
