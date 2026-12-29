@@ -3,7 +3,7 @@ name: WassGo Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/wassgo-v30-modular, feature/wassgo-v30-1-core]
+    branches: [main, feature/wassgo-v30-modular, feature/wassgo-v30-1-core, feature/wassgo-v30-2-home-greeting]
 
 jobs:
   build:
@@ -99,7 +99,7 @@ jobs:
 
 
   browser-regression:
-    if: github.ref == 'refs/heads/feature/wassgo-v30-1-core'
+    if: github.ref == 'refs/heads/feature/wassgo-v30-1-core' || github.ref == 'refs/heads/feature/wassgo-v30-2-home-greeting'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -111,7 +111,7 @@ jobs:
           python -m pip install playwright==1.51.0
           python -m playwright install --with-deps chromium
           python tests/prepare-browser-assets.py
-      - name: Run V30.1 mock service browser regression
+      - name: Run mock service browser regression
         run: |
           python -m http.server 8765 --bind 127.0.0.1 > /tmp/wassgo-test-http.log 2>&1 &
           SERVER=$!

@@ -29,6 +29,33 @@ async function speakReply(reply,token){
  catch(e){if(token===voiceEpoch){voiceFault=/Türkçe ses paketi/.test(String(e?.message))?'Türkçe ses paketi eksik. Türkçe ses ayarını aç.':'Ses çıkışı çalışmadı. Medya sesini ve Türkçe ses motorunu kontrol et.';voiceStatus(voiceFault);console.warn('WassGo voice:',e?.message||e)}return false}
  finally{if(token===voiceEpoch){speaking=false;syncVoiceUI()}}
 }
+// One initial home greeting, including a home restored after process recreation.
+ // The native opening overlay can last up to 4.2s; do not talk behind it.
+let homeGreeting=null,homeGreetingTimer=null;
+function cancelHomeGreeting(){
+ if(homeGreetingTimer!==null)clearTimeout(homeGreetingTimer);
+ homeGreetingTimer=null;homeGreeting=null;
+}
+function queueHomeGreeting(uid){
+ cancelHomeGreeting();
+ if(!uid||state.page!=='chat'||!data.greetOnOpen||data.quiet||greeted)return;
+ homeGreeting={uid,notBefore:Math.max(performance.now()+850,4300)};
+ flushHomeGreeting();
+}
+function flushHomeGreeting(){
+ if(!homeGreeting)return;
+ if(state.user?.uid!==homeGreeting.uid||state.page!=='chat'||!data.greetOnOpen||data.quiet||greeted){cancelHomeGreeting();return}
+ if(!isForeground()||homeGreetingTimer!==null)return;
+ homeGreetingTimer=setTimeout(()=>{
+  homeGreetingTimer=null;
+  if(!homeGreeting)return;
+  if(state.user?.uid!==homeGreeting.uid||state.page!=='chat'||!data.greetOnOpen||data.quiet||greeted){cancelHomeGreeting();return}
+  // If startup was interrupted before the greeting, wait for its first visible moment.
+  if(!isForeground())return;
+  cancelHomeGreeting(); // consume before speaking; warm resumes never replay it.
+  void greetCat();
+ },Math.max(0,homeGreeting.notBefore-performance.now()));
+}
 async function greetCat(force=false){
  if(v26Exit||callDemo||!isForeground()||data.quiet||!data.greetOnOpen&&!force||voiceSession||speaking||greetPending||!force&&greeted&&Date.now()-lastGreeting<60000)return;
  greetPending=true;const token=voiceEpoch;

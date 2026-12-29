@@ -60,7 +60,8 @@ function syncLifecycle(){
   listen({resume:true}).catch(error);
  }
  window.WassGoMessageDemoLifecycle?.resume();
- // No greeting, render(), or account reinitialization on warm resume.
+ // Only a not-yet-delivered cold-start greeting may run; never replay on warm resume.
+ flushHomeGreeting();
  captureView();
 }
 function installLifecycle(){

@@ -5,12 +5,12 @@ from playwright.sync_api import sync_playwright
 URL=os.environ.get("WASSGO_TEST_URL","http://127.0.0.1:8765/v30/www/")
 MOCK="""(() => {
  const uid='localtest01',other='localtest02'; const listeners={}; let ids=0;
- window.testEvents={sent:[],app:null,voice:0,stops:0};
+ window.testEvents={sent:[],app:null,voice:0,stops:0,spoken:[]};
  const messages=[{id:'m1',data:{senderId:other,text:'Deneme mesajı',createdAt:1700000000000}}];
  const auth={addListener:async()=>({remove:async()=>{}}),getCurrentUser:async()=>({user:{uid,phoneNumber:'+900000000000'}}),signOut:async()=>{}};
  const db={addCollectionSnapshotListener:async(o,fn)=>{let id=String(++ids);listeners[id]=fn;queueMicrotask(()=>fn({snapshots:o.reference==='chats'?[{id:[uid,other].sort().join(':'),data:{members:[uid,other]}}]:messages}));return {callbackId:id}},removeSnapshotListener:async({callbackId})=>{delete listeners[callbackId]},getCollection:async()=>({snapshots:messages}),addDocument:async(o)=>{testEvents.sent.push(o)},setDocument:async()=>{}};
  let pendingSpeech=null; const speech={available:async()=>({available:true}),checkPermissions:async()=>({speechRecognition:'granted'}),requestPermissions:async()=>({speechRecognition:'granted'}),start:()=>{testEvents.voice++;return new Promise(resolve=>{pendingSpeech=resolve})},stop:async()=>{testEvents.stops++;const resolve=pendingSpeech;pendingSpeech=null;resolve?.({matches:[]})}};
- const tts={getSupportedLanguages:async()=>({languages:['tr-TR']}),speak:async()=>{},stop:async()=>{}};
+ const tts={getSupportedLanguages:async()=>({languages:['tr-TR']}),speak:async(o)=>{testEvents.spoken.push(o.text);if(o.text.startsWith("Merhaba! Ben buradayım"))await new Promise(r=>setTimeout(r,800))},stop:async()=>{}};
  const native={prepare:async()=>{},start:async()=>{},stop:async()=>{},setArmed:async()=>{},setMode:async()=>{},addListener:async()=>({remove:async()=>{}})};
  window.Capacitor={Plugins:{FirebaseAuthentication:auth,FirebaseFirestore:db,SpeechRecognition:speech,TextToSpeech:tts,NovaSpeech:native,App:{addListener:async(_,fn)=>{testEvents.app=fn;return {remove:async()=>{}}}}}};
  if(!localStorage.getItem('wg:'+uid))localStorage.setItem('wg:'+uid,JSON.stringify({name:'Test',notes:['korunacak not'],memory:['korunacak hafıza'],greetOnOpen:false}));
@@ -62,6 +62,25 @@ with sync_playwright() as pw:
  assert page.evaluate("callDemo && callDemo.phase==='connected'")
  page.evaluate("cancelCallDemo(false)")
  assert page.locator('#callPanel').count()==0
+ # Cold startup with a saved home: real greeting path drives the existing jaw rig.
+ page.evaluate("data.greetOnOpen=true;data.quiet=false;save();render('chat');captureView()")
+ page.emulate_media(reduced_motion='no-preference')
+ page.reload();page.wait_for_function("state.ready && state.user && document.querySelector('#miniCat')")
+ page.evaluate("window.jawFrames=[];const paint=WassGoHologram.paint;WassGoHologram.paint=(c,o)=>{if(c.id==='miniCat')jawFrames.push(WassGoHologram.signals(o).mouth);return paint(c,o)}")
+ page.wait_for_function("testEvents.spoken.some(x=>x.startsWith('Merhaba! Ben buradayım'))",timeout=12000)
+ page.wait_for_function("jawFrames.some(x=>x>0)")
+ page.wait_for_function("greeted && !speaking")
+ greeting_count=page.evaluate("testEvents.spoken.length")
+ page.evaluate("testEvents.app({isActive:false});testEvents.app({isActive:true})")
+ page.wait_for_timeout(1200)
+ assert page.evaluate("testEvents.spoken.length")==greeting_count
+ assert page.evaluate("state.page")== 'chat'
+ # Quiet mode must suppress initial greeting even on saved home.
+ page.evaluate("data.quiet=true;save();captureView()")
+ page.reload();page.wait_for_function("state.ready && state.user")
+ page.wait_for_timeout(4800)
+ assert page.evaluate("testEvents.spoken.length")==0
+ assert page.evaluate("data.quiet")==True
  assert not errors,errors
- print('V30: profile, notes/memory, thread/draft, recreate, send, voice suspend/resume, hologram demo, call demo: PASS')
+ print('V30: profile, notes/memory, thread/draft, recreate, send, voice suspend/resume, hologram demo, call demo, restored home greeting, jaw motion, warm resume, quiet mode: PASS')
  browser.close()

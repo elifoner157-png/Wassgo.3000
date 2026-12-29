@@ -22,14 +22,14 @@ test('Native identity and launch guard',()=>{
  assert.equal(JSON.parse(read('capacitor.config.json')).appId,'com.wassgo.mobile');
  assert.ok(read('branding/apply.py').includes('savedInstanceState == null'));
  assert.ok(read('branding/WassGoLaunch.java').includes('shownInProcess'));
- assert.match(read('branding/apply.py'),/g<1>31/);
+ assert.match(read('branding/apply.py'),/g<1>32/);
  assert.equal(JSON.parse(read('google-services.json')).project_info.project_id,'wassgo-3000');
 });
 function setup(){
  const stored=new Map(),log=[],elements={msg:{value:'draft'},messages:{scrollTop:42}};
  const state={ready:true,user:{uid:'localtest01'},page:'thread',active:'localtest01:localtest02',peer:'localtest02'};
  const context=vm.createContext({state,document:{hidden:false,querySelectorAll:()=>[]},window:{},localStorage:{setItem:(k,v)=>stored.set(k,v),getItem:k=>stored.get(k)||null,removeItem:k=>stored.delete(k)},$:id=>elements[id],centeredProfile:null,callDemo:null,voiceSession:false,data:{quiet:false},speaking:false,
-  stopVoice:()=>{context.voiceSession=false;log.push('stop')},listen:o=>{log.push(['listen',o.resume]);context.voiceSession=true;return Promise.resolve()},error:()=>{},voiceStatus:()=>{},render:p=>{state.page=p;log.push(['render',p])},openChat:(id,peer,o)=>{state.page='thread';state.active=id;state.peer=peer;elements.msg.value=o.draft;log.push(['chat',id,peer,o.draft])}});
+  flushHomeGreeting:()=>{},stopVoice:()=>{context.voiceSession=false;log.push('stop')},listen:o=>{log.push(['listen',o.resume]);context.voiceSession=true;return Promise.resolve()},error:()=>{},voiceStatus:()=>{},render:p=>{state.page=p;log.push(['render',p])},openChat:(id,peer,o)=>{state.page='thread';state.active=id;state.peer=peer;elements.msg.value=o.draft;log.push(['chat',id,peer,o.draft])}});
  vm.runInContext(read('www/core/lifecycle.js'),context);return {context,state,stored,log,elements,run:s=>vm.runInContext(s,context)};
 }
 test('Account-scoped checkpoint and process recreation with draft',()=>{
