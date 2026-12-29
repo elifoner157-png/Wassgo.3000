@@ -33,6 +33,21 @@ test('Old cleanup cannot detach replacement; message and call intents stay separ
  assert.equal(k.messageIntent('evet gönder'),'confirm');
  assert.equal(k.messageIntent('aramayı aç'),'');
 });
+test('Ordinary talk, cross-scope phrases and uncertain voice results cannot become call actions',()=>{
+ const k=load(['www/core/commands.js']).run('WassGoCommandKit');
+ for(const text of ['mesajı oku','mesajı aç','tamam','anladım','tamam anladım','mesajı kapat','sana sonra cevapla dedim','aramayı açma dedim','hayır','istemiyorum'])assert.equal(k.callDecision(text),'',text);
+ assert.equal(k.callDecision('Nova aramayı aç!'),'accept');
+ assert.equal(k.callDecision('aramayı reddet'),'reject');
+ assert.equal(k.callDecision('ARAMAYI KAPAT'),'reject');
+ assert.equal(k.callDecision('aç'),'accept');
+ assert.equal(k.messageIntent('aramayı aç'),'');
+ assert.equal(k.reliableVoice({text:'aç',confidence:.92}),false);
+ assert.equal(k.reliableVoice({text:'aç',confidence:.95}),true);
+ assert.equal(k.reliableVoice({text:'aramayı aç',confidence:.79}),false);
+ assert.equal(k.reliableVoice({text:'aramayı aç',confidence:.85}),true);
+ assert.equal(k.reliableVoice({text:'aramayı aç'}),false);
+ assert.equal(k.reliableVoice({text:'[unk] aç',confidence:1}),false);
+});
 test('Microphone is exclusive, foreground-only and stale release cannot revoke newer lease',()=>{
  const x=load(['www/core/microphone.js']);const k=x.run('WassGoMicrophoneKit');let fg=true;
  const a=k.createArbiter({foreground:()=>fg});

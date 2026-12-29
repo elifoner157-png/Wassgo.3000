@@ -9,9 +9,9 @@ import java.util.Arrays;
  */
 final class NovaVoiceGain {
     private static final int HISTORY = 24;
-    private static final double MAX_GAIN = 5.0;
+    private static final double MAX_GAIN = 12.0;
     private static final double TARGET_RMS = 1400.0;
-    private static final double MIN_FLOOR = 25.0;
+    private static final double MIN_FLOOR = 8.0;
     private static final double LIMIT_PEAK = 30000.0;
     private final double[] history = new double[HISTORY];
     private final double[] sorted = new double[HISTORY];
@@ -44,7 +44,7 @@ final class NovaVoiceGain {
         history[cursor] = rms;
         cursor = (cursor + 1) % HISTORY;
         if (count < HISTORY) count++;
-        double threshold = Math.max(45.0, floor * 1.7);
+        double threshold = Math.max(15.0, floor * 1.35);
         if (count <= 3 || rms <= threshold || peak == 0 || rms >= TARGET_RMS) {
             gain = 1.0;
             return;
@@ -52,7 +52,7 @@ final class NovaVoiceGain {
 
         // Gradually increase gain only when the signal rises above the ambient
         // estimate. Loud/peaky signals pass through unchanged, preserving speech.
-        double strength = Math.min(1.0, (rms - threshold) / Math.max(25.0, threshold * 0.7));
+        double strength = Math.min(1.0, (rms - threshold) / Math.max(8.0, threshold * 0.55));
         double requested = 1.0 + (Math.min(MAX_GAIN, TARGET_RMS / rms) - 1.0) * strength;
         double safeGain = Math.max(1.0, LIMIT_PEAK / peak);
         double from = Math.min(gain, safeGain);

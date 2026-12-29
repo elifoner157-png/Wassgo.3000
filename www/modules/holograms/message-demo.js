@@ -32,9 +32,10 @@ async function ensureAudio(){
  try{
   if(!await bridge.permission()||entry!==e)throw Error('permission');
   const result=await bridge.result(ev=>{
-   if(entry!==e||!e.armed||!bridge.owns(e.lease)||!isForeground()||speakingNow||ev.session!==e.id||ev.mode&&ev.mode!==e.mode)return;
+   if(entry!==e||!e.armed||!bridge.owns(e.lease)||!isForeground()||speakingNow||ev.session!==e.id||ev.mode!==e.mode)return;
    const t=(ev.text||'').trim();if(!t||t.includes('[unk]'))return;
-   if(state==='reply'&&e.mode==='dictate'){$('draft').value=t;review()}else command(t);
+   if(state==='reply'&&e.mode==='dictate'){$('draft').value=t;review()}else if(WassGoCommandKit.reliableVoice(ev)&&WassGoCommandKit.messageIntent(t))command(t);
+   else hint('Komut doğrulanamadı. Daha açık ve kısa biçimde tekrar söyle.');
   });if(entry!==e){await result.remove();return}e.listeners.push(result);
   const error=await bridge.error(ev=>{if(entry===e&&ev.session===e.id){audioFailed=true;hint('Ses tanıma durdu. Zarf simgesinden tekrar başlatabilirsin.');stopRec()}});
   if(entry!==e){await error.remove();return}e.listeners.push(error);

@@ -17,17 +17,27 @@ const WassGoCommandKit=(()=>{
    }
   });
  }
+ function normalizeCommand(raw){
+  return String(raw||'').toLocaleLowerCase('tr-TR').replace(/[.,!?]/g,' ').trim().replace(/\s+/g,' ').replace(/^nova\s+/,'');
+ }
  function callDecision(raw){
-  const t=String(raw||'').toLocaleLowerCase('tr-TR').trim().replace(/[^a-zçğıöşü\s]/g,' ');
-  if(/(^|\s)(reddet|redd et|ret et|kapat|bitir|açma|istemiyorum|hayır)(\s|$)/.test(t))return 'reject';
-  if(/(^|\s)(aç|kabul et|cevapla)(\s|$)/.test(t))return 'accept';
-  return '';
+  const t=normalizeCommand(raw);
+  const accept=['aç','aramayı aç','görüntülü aramayı aç','görüntüyü aç','kabul et','aramayı kabul et','cevapla','aramayı cevapla'];
+  const reject=['reddet','redd et','ret et','aramayı reddet','aramayı redd et','aramayı ret et','kapat','aramayı kapat','görüntülü aramayı kapat','bitir','aramayı bitir','görüşmeyi bitir','aramayı açma'];
+  return reject.includes(t)?'reject':accept.includes(t)?'accept':'';
+ }
+ // Confidence is a model estimate, not proof; do not accept partial/missing
+ // or low-confidence results. Short single words need a higher threshold.
+ function reliableVoice(event){
+  const t=normalizeCommand(event?.text);
+  if(!t||t.includes('[unk]')||!Number.isFinite(event?.confidence)||event.confidence>1)return false;
+  return event.confidence >= (t.split(' ').length===1 ? .93 : .80);
  }
  function messageIntent(raw){
-  const t=String(raw||'').toLocaleLowerCase('tr-TR').replace(/[.,!?]/g,'').trim().replace(/^nova\s+/,'');
+  const t=normalizeCommand(raw);
   for(const [intent,aliases] of Object.entries({open:['aç','mesajı aç','ac'],read:['oku','mesajı oku'],reply:['yanıtla','cevap ver','cevapla','yanitla'],close:['kapat','mesajı kapat'],memory:['hafızana kaydet','hafızaya kaydet','kaydet'],confirm:['gönder','evet gönder','onayla','evet'],cancel:['vazgeç','hayır','iptal']}))if(aliases.includes(t))return intent;
   return '';
  }
- return Object.freeze({createRouter,callDecision,messageIntent});
+ return Object.freeze({createRouter,callDecision,messageIntent,reliableVoice});
 })();
 const WassGoCommands=WassGoCommandKit.createRouter({foreground:()=>isForeground()});

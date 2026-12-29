@@ -15,6 +15,7 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import org.json.JSONObject;
+import org.json.JSONArray;
 import org.vosk.Model;
 import org.vosk.Recognizer;
 import java.io.*;
@@ -26,8 +27,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class NovaSpeech extends Plugin {
     private static final int RATE = 16000;
     private static final String ASSET = "nova-tr-0.3";
-    private static final String GRAMMAR = "[\"aç\",\"kapat\",\"reddet\",\"redd et\",\"bitir\",\"açma\",\"kabul et\",\"cevapla\",\"aramayı aç\",\"aramayı kapat\",\"görüşmeyi bitir\",\"nova aç\",\"nova kapat\",\"nova bitir\",\"[unk]\"]";
-    private static final String MESSAGE_GRAMMAR = "[\"aç\", \"mesajı aç\", \"oku\", \"mesajı oku\", \"yanıtla\", \"cevap ver\", \"cevapla\", \"hafızana kaydet\", \"hafızaya kaydet\", \"kaydet\", \"kapat\", \"mesajı kapat\", \"gönder\", \"evet gönder\", \"onayla\", \"evet\", \"vazgeç\", \"hayır\", \"iptal\", \"nova aç\", \"nova mesajı aç\", \"nova oku\", \"nova mesajı oku\", \"nova yanıtla\", \"nova cevap ver\", \"nova cevapla\", \"nova hafızana kaydet\", \"nova hafızaya kaydet\", \"nova kaydet\", \"nova kapat\", \"nova mesajı kapat\", \"nova gönder\", \"nova evet gönder\", \"nova onayla\", \"nova evet\", \"nova vazgeç\", \"nova hayır\", \"nova iptal\", \"[unk]\"]";
     private volatile String mode = "call";
     private volatile int armEpoch = 0;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -87,7 +86,7 @@ public class NovaSpeech extends Plugin {
         call.resolve();
     }
     private String validMode(String value) {
-        return "dictate".equals(value) || "message".equals(value) ? value : "call";
+        return "dictate".equals(value) || "message".equals(value) || "diagnostic".equals(value) ? value : "call";
     }
     @PluginMethod
     public synchronized void setMode(PluginCall call) {
@@ -95,8 +94,38 @@ public class NovaSpeech extends Plugin {
         if (id != null && session == id && foreground) { mode = validMode(call.getString("mode")); armEpoch++; }
         call.resolve();
     }
-    private Recognizer recognizerFor(Model m, boolean dynamic, String selected) throws IOException {
-        return dynamic && !"dictate".equals(selected) ? new Recognizer(m, RATE, "message".equals(selected) ? MESSAGE_GRAMMAR : GRAMMAR) : new Recognizer(m, RATE);
+    private Recognizer recognizerFor(Model m) throws IOException {
+        // Open vocabulary: unrelated speech must not be forced into one of a
+        // handful of commands. Decisions are made only after final recognition.
+        Recognizer r = new Recognizer(m, RATE);
+        r.setWords(true);
+        return r;
+    }
+    private double minConfidence(JSONObject result) {
+        JSONArray words = result.optJSONArray("result");
+        if (words == null || words.length() == 0) return -1;
+        double min = 1.0;
+        for (int i = 0; i < words.length(); i++) {
+            JSONObject word = words.optJSONObject(i);
+            double conf = word == null ? -1 : word.optDouble("conf", -1);
+            if (!Double.isFinite(conf) || conf < 0 || conf > 1) return -1;
+            min = Math.min(min, conf);
+        }
+        return min;
+    }
+    private static double dbfs(short[] samples, int length) {
+        long sum = 0;
+        for (int i = 0; i < length; i++) sum += (long) samples[i] * samples[i];
+        return Math.max(-96.0, 20.0 * Math.log10(Math.max(1.0, Math.sqrt((double) sum / length)) / 32768.0));
+    }
+    private AudioRecord newRecorder(int source, int size) {
+        AudioRecord candidate = null;
+        try {
+            candidate = new AudioRecord(source, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, size);
+            if (candidate.getState() == AudioRecord.STATE_INITIALIZED) return candidate;
+        } catch (RuntimeException ignored) {}
+        if (candidate != null) candidate.release();
+        return null;
     }
     @PluginMethod
     public synchronized void start(PluginCall call) {
@@ -108,51 +137,73 @@ public class NovaSpeech extends Plugin {
         stopCapture();
         int token = generation.get();
         session = id; mode = validMode(call.getString("mode")); armed = Boolean.TRUE.equals(call.getBoolean("armed"));
-        worker.execute(() -> capture(call, token, id));
+        final boolean preferMic = !"recognition".equals(call.getString("source"));
+        worker.execute(() -> capture(call, token, id, preferMic));
     }
     private boolean current(int token) { return generation.get() == token && foreground; }
-    private void capture(PluginCall call, int token, int id) {
+    private void capture(PluginCall call, int token, int id, boolean preferMic) {
         AudioRecord rec = null; Recognizer recognizer = null; boolean resolved = false;
         try {
             Model m = getModel();
             if (!current(token)) { call.reject("Dinleme iptal edildi."); return; }
-            boolean dynamic = (new File(modelDirectory, "graph/HCLr.fst").isFile() && new File(modelDirectory, "graph/Gr.fst").isFile()) || (new File(modelDirectory, "HCLr.fst").isFile() && new File(modelDirectory, "Gr.fst").isFile());
             {
                 String selected = mode;
-                recognizer = recognizerFor(m,dynamic,selected);
+                recognizer = recognizerFor(m);
                 int min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
                 if (min <= 0) throw new IOException("Mikrofon biçimi desteklenmiyor");
-                rec = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min * 2, 6400));
-                if (rec.getState() != AudioRecord.STATE_INITIALIZED) throw new IOException("Mikrofon açılamadı");
+                int requested = preferMic ? MediaRecorder.AudioSource.MIC : MediaRecorder.AudioSource.VOICE_RECOGNITION;
+                int actual = requested;
+                rec = newRecorder(actual, Math.max(min * 2, 6400));
+                if (rec == null) {
+                    actual = preferMic ? MediaRecorder.AudioSource.VOICE_RECOGNITION : MediaRecorder.AudioSource.MIC;
+                    rec = newRecorder(actual, Math.max(min * 2, 6400));
+                }
+                if (rec == null) throw new IOException("Mikrofon açılamadı");
+                final String source = actual == MediaRecorder.AudioSource.MIC ? "mic" : "recognition";
                 synchronized (this) {
                     if (!current(token)) { call.reject("Dinleme iptal edildi."); return; }
                     recorder = rec;
                     rec.startRecording();
                 }
                 if (rec.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) throw new IOException("Mikrofon başlamadı");
-                call.resolve(); resolved = true;
+                JSObject started = new JSObject(); started.put("source", source);
+                call.resolve(started); resolved = true;
                 short[] samples = new short[1600];
                 NovaVoiceGain voiceGain = new NovaVoiceGain();
-                int seenEpoch = -1;
+                int seenEpoch = -1, meterTick = 0;
                 while (current(token)) {
                     int n = rec.read(samples, 0, samples.length);
                     if (!current(token)) break;
                     if (n < 0) throw new IOException("Mikrofon girişi kesildi");
                     if (n == 0) continue;
                     String wanted = mode;
-                    if (!selected.equals(wanted)) { recognizer.close(); recognizer = null; recognizer = recognizerFor(m,dynamic,wanted); selected = wanted; seenEpoch = -1; }
+                    if (!selected.equals(wanted)) { recognizer.close(); recognizer = null; recognizer = recognizerFor(m); selected = wanted; seenEpoch = -1; }
                     if (!armed) { seenEpoch = -1; continue; }
                     int epoch = armEpoch;
-                    if (seenEpoch != epoch) { recognizer.reset(); voiceGain.reset(); seenEpoch = epoch; }
+                    if (seenEpoch != epoch) { recognizer.reset(); voiceGain.reset(); seenEpoch = epoch; meterTick = 0; }
                     // Local low-volume enhancement before passing PCM to Vosk.
+                    boolean meter = "diagnostic".equals(selected) && ++meterTick % 2 == 0;
+                    double inputDb = meter ? dbfs(samples, n) : 0;
                     voiceGain.process(samples, n);
+                    if (meter) {
+                        double outputDb = dbfs(samples, n);
+                        main.post(() -> {
+                            if (armed && current(token) && armEpoch == epoch && "diagnostic".equals(mode)) {
+                                JSObject e = new JSObject(); e.put("session", id); e.put("source", source);
+                                e.put("inputDb", inputDb); e.put("outputDb", outputDb);
+                                notifyListeners("voiceLevel", e);
+                            }
+                        });
+                    }
                     // Endpointing remains inside one AudioRecord stream; no Android SpeechRecognizer restarts.
                     if (recognizer.acceptWaveForm(samples, n)) {
-                        String result = new JSONObject(recognizer.getResult()).optString("text", "").trim();
+                        JSONObject decoded = new JSONObject(recognizer.getResult());
+                        String result = decoded.optString("text", "").trim();
+                        double confidence = minConfidence(decoded);
                         if (!result.isEmpty() && armed && current(token)) {
                             main.post(() -> {
                                 if (armed && current(token) && armEpoch == epoch) {
-                                    JSObject event = new JSObject(); event.put("session", id); event.put("text", result); event.put("mode", mode);
+                                    JSObject event = new JSObject(); event.put("session", id); event.put("text", result); event.put("mode", mode); event.put("confidence", confidence);
                                     notifyListeners("result", event);
                                 }
                             });

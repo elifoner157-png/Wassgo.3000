@@ -6,7 +6,7 @@ const WassGoMicrophoneKit=(()=>{
   let current=null,serial=0;
   return Object.freeze({
    claim(owner){
-    if(!foreground()||current||!['assistant','call-demo','message-demo'].includes(owner))return null;
+    if(!foreground()||current||!['assistant','call-demo','message-demo','diagnostic'].includes(owner))return null;
     current=Object.freeze({owner,serial:++serial});return current;
    },
    owns(token){return !!token&&token===current},

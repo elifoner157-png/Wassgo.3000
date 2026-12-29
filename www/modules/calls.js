@@ -36,7 +36,7 @@ async function listenForCall(entry){
   if(perm.speechRecognition!=='granted')throw Error('Mikrofon izni gerekli.');
   if(!isForeground())return;
   const result=await novaSpeech.addListener('result',event=>{
-   if(!active()||!isForeground()||speaking||entry.announcing||event.session!==session)return;
+   if(!active()||!isForeground()||speaking||entry.announcing||event.session!==session||event.mode!=='call'||!WassGoCommandKit.reliableVoice(event)||!callCommand(event.text))return;
    WassGoCommands.dispatch('call-demo',event.text,'voice');
   });
   if(!active()){await result.remove();return;}entry.speechListeners.push(result);

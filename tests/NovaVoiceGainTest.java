@@ -25,7 +25,7 @@ public final class NovaVoiceGainTest {
         short[] quiet=wave(160);double before=rms(quiet);
         gain.process(quiet,quiet.length);
         check(rms(quiet)>before*2.0,"Low-volume signal must rise");
-        check(rms(quiet)<=before*5.0,"Bounded maximum gain");
+        check(rms(quiet)<=before*12.0,"Bounded maximum gain");
         short[] silence=new short[1600];gain.process(silence,silence.length);
         check(rms(silence)==0,"No signal generated from silence");
         gain.reset();calibrate(gain,180);
@@ -41,6 +41,9 @@ public final class NovaVoiceGainTest {
         check(partial[1599]==last,"Unread samples untouched");
         gain.reset();short[] first=wave(130), firstCopy=first.clone();gain.process(first,first.length);
         check(Arrays.equals(first,firstCopy),"New recognition epoch starts at unity");
-        System.out.println("NovaVoiceGain: 8 synthetic signal checks PASS");
+        gain.reset();calibrate(gain,4);
+        short[] whisper=wave(32);double whisperBefore=rms(whisper);gain.process(whisper,whisper.length);
+        check(rms(whisper)>whisperBefore*3.0,"Very weak signal above quiet floor gains more");
+        System.out.println("NovaVoiceGain: 9 synthetic signal checks PASS");
     }
 }

@@ -12,7 +12,8 @@ MOCK="""(() => {
  let pendingSpeech=null; const speech={available:async()=>({available:true}),checkPermissions:async()=>({speechRecognition:'granted'}),requestPermissions:async()=>({speechRecognition:'granted'}),start:()=>{testEvents.voice++;return new Promise(resolve=>{pendingSpeech=resolve})},stop:async()=>{testEvents.stops++;const resolve=pendingSpeech;pendingSpeech=null;resolve?.({matches:[]})}};
  const playbackListeners=new Set();testEvents.emitPlayback=id=>playbackListeners.forEach(fn=>fn({id}));
  const tts={getSupportedLanguages:async()=>({languages:['tr-TR']}),addListener:async(name,fn)=>{if(name==='wassGoPlaybackStart')playbackListeners.add(fn);return {remove:async()=>playbackListeners.delete(fn)}},speak:async(o)=>{testEvents.spoken.push(o.text);const home=o.text.startsWith("Merhaba! Ben buradayım");if(home)await new Promise(r=>{testEvents.releaseHomeStart=r});testEvents.emitPlayback(o.wassGoSpeechId);if(home)await new Promise(r=>setTimeout(r,800))},stop:async()=>{}};
- const native={prepare:async()=>{},start:async()=>{},stop:async()=>{},setArmed:async()=>{},setMode:async()=>{},addListener:async()=>({remove:async()=>{}})};
+ const nativeListeners={};testEvents.emitNative=(name,e)=>(nativeListeners[name]||new Set()).forEach(fn=>fn(e));
+ const native={prepare:async()=>{},start:async(o)=>{testEvents.capture={...o};return {source:o.source}},stop:async(o)=>{if(!o||o.session===testEvents.capture?.session)testEvents.capture=null},setArmed:async(o)=>{if(o.session===testEvents.capture?.session)testEvents.capture.armed=o.armed},setMode:async(o)=>{if(o.session===testEvents.capture?.session)testEvents.capture.mode=o.mode},addListener:async(name,fn)=>{const set=nativeListeners[name]??=new Set();set.add(fn);return {remove:async()=>set.delete(fn)}}};
  window.Capacitor={Plugins:{FirebaseAuthentication:auth,FirebaseFirestore:db,SpeechRecognition:speech,TextToSpeech:tts,NovaSpeech:native,App:{addListener:async(_,fn)=>{testEvents.app=fn;return {remove:async()=>{}}}}}};
  if(!localStorage.getItem('wg:'+uid))localStorage.setItem('wg:'+uid,JSON.stringify({name:'Test',notes:['korunacak not'],memory:['korunacak hafıza'],greetOnOpen:false}));
  })();"""
@@ -55,10 +56,28 @@ with sync_playwright() as pw:
  assert page.evaluate("!!document.querySelector('#v26-message-host').shadowRoot.querySelector('#fx')")
  page.evaluate("testEvents.app({isActive:false});testEvents.app({isActive:true})")
  assert page.locator('#v26-message-host').count()==1
- page.evaluate("v26Exit();startTestCall()");page.wait_for_timeout(1500)
+ # Diagnostics use the same exclusive microphone but never route commands.
+ page.evaluate("v26Exit();render('calls')")
+ page.locator('#micSource').select_option('recognition')
+ page.locator('#micTestStart').click()
+ page.wait_for_function("testEvents.capture?.mode==='diagnostic' && WassGoMic.owner()==='diagnostic'")
+ page.evaluate("()=>{const session=testEvents.capture.session;testEvents.emitNative('voiceLevel',{session,inputDb:-62,outputDb:-42});testEvents.emitNative('result',{session,mode:'diagnostic',text:'aramayı aç',confidence:.96})}")
+ assert page.locator('#micTranscript').inner_text()=='aramayı aç'
+ assert '-62.0' in page.locator('#micRawText').inner_text()
+ assert page.evaluate("callDemo===null")
+ page.evaluate("testEvents.app({isActive:false});testEvents.app({isActive:true})")
+ page.wait_for_function("WassGoMic.owner()===null && !testEvents.capture")
+ page.locator('#micSource').select_option('mic')
+ page.locator('#testIncoming').click()
+ page.wait_for_function("callDemo && callDemo.recognizing && !callDemo.announcing")
+ assert page.evaluate("testEvents.capture.source")== 'mic'
+ # All high-confidence ordinary/cross-scope phrases and weak commands are ignored.
+ page.evaluate("()=>{const session=callDemo.speechSession;for(const text of ['mesajı oku','mesajı aç','tamam','anladım','mesajı kapat'])testEvents.emitNative('result',{session,mode:'call',text,confidence:.99});testEvents.emitNative('result',{session,mode:'call',text:'aç',confidence:.60});testEvents.emitNative('result',{session,mode:'message',text:'aç',confidence:1})}")
  assert page.evaluate("callDemo && callDemo.phase==='ringing'")
- page.evaluate("finishCallDecision(callDemo,'accept')")
+ page.evaluate("()=>testEvents.emitNative('result',{session:callDemo.speechSession,mode:'call',text:'aramayı aç',confidence:.96})")
  page.wait_for_selector('#callPanel')
+ page.evaluate("()=>{const session=callDemo.speechSession;for(const text of ['tamam','anladım','mesajı kapat'])testEvents.emitNative('result',{session,mode:'call',text,confidence:.99})}")
+ assert page.evaluate("callDemo && callDemo.phase==='connected'")
  page.evaluate("testEvents.app({isActive:false});testEvents.app({isActive:true})")
  assert page.evaluate("callDemo && callDemo.phase==='connected'")
  page.evaluate("cancelCallDemo(false)")
@@ -91,5 +110,5 @@ with sync_playwright() as pw:
  assert page.evaluate("testEvents.spoken.length")==0
  assert page.evaluate("data.quiet")==True
  assert not errors,errors
- print('V30: profile, notes/memory, thread/draft, recreate, send, voice suspend/resume, hologram demo, call demo, restored home greeting, jaw motion, warm resume, quiet mode: PASS')
+ print('V30: profile, notes/memory, thread/draft, recreate, send, voice suspend/resume, hologram demo, mic diagnostic isolation, strict call commands, restored home greeting, jaw motion, warm resume, quiet mode: PASS')
  browser.close()
