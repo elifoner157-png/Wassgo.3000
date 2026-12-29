@@ -273,10 +273,15 @@ body.constellation-home .focused-profile.call-absorbed{opacity:0!important;point
 @keyframes callFloat{50%{transform:translateY(-4px)}}
 @keyframes callMaterialize{0%{opacity:0;transform:translate(-50%,-50%) scale(.88);clip-path:inset(75% 0 0 0)}100%{opacity:1;transform:translate(-50%,-50%) scale(1);clip-path:inset(0)}}
 @media(prefers-reduced-motion:reduce){#callPanel,#callHuman,</style>
-<style>#v26MessageTest[hidden]{display:none!important}#v26MessageTest{position:fixed;z-index:8;right:18px;top:calc(22px + env(safe-area-inset-top));width:43px;height:43px;min-height:0;padding:0;border-radius:50%;color:#8cf8ff;border:1px solid #3b9ba7;background:#06222d;box-shadow:0 0 15px #22b9db30}body.v26-messaging #v26MessageTest{z-index:75}body.v26-messaging .star-bubble{filter:brightness(.53);transition:filter .65s ease!important}body.v26-messaging.v29-card-open .star-bubble{filter:brightness(.40) saturate(.85)}body.v26-messaging #pet{pointer-events:none;transform:translate(0,0)!important}body.v26-messaging #miniCat{animation:none!important;opacity:1!important;clip-path:none!important;transform:none!important;filter:drop-shadow(0 0 7px #19d7ef9a)!important;will-change:auto}</style></head>
+<style>#v26MessageTest[hidden]{display:none!important}#v26MessageTest{position:fixed;z-index:8;right:18px;top:calc(22px + env(safe-area-inset-top));width:43px;height:43px;min-height:0;padding:0;border-radius:50%;color:#8cf8ff;border:1px solid #3b9ba7;background:#06222d;box-shadow:0 0 15px #22b9db30}body.v26-messaging #v26MessageTest{z-index:75}body.v26-messaging #pet{pointer-events:none;transform:translate(0,0)!important}/* Shared, compositor-friendly communication focus. z=2: below Nova (3), beams (5), active caller (8), call (9), message (70). */
+#communicationDim{position:fixed;inset:0;z-index:2;pointer-events:none;background:#000;opacity:0;transition:opacity .75s cubic-bezier(.22,.61,.36,1);will-change:opacity}
+body.constellation-home:is(.v26-messaging,.nova-call-active,[data-wg-communication-focus]) #communicationDim{opacity:.35}
+body.constellation-home:is(.v26-messaging,.nova-call-active,[data-wg-communication-focus]) #miniCat{animation:none!important;opacity:1!important;clip-path:none!important;transform:none!important;filter:drop-shadow(0 0 7px #19d7ef9a)!important;will-change:auto}
+@media(prefers-reduced-motion:reduce){#communicationDim{transition:opacity .28s ease}}</style></head>
 <body>
 <canvas id="homeAtmosphere" aria-hidden="true"></canvas>
 <div id="crystalPanel" aria-hidden="true"><canvas id="crystalCircuit"></canvas></div>
+<div id="communicationDim" aria-hidden="true"></div>
 <header><div id="homeBrand" class="brand"><span>Wass<b>Go</b></span></div><div class="header-actions"><button id="topProfile" aria-label="Profil"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2c0-6 16-6 16 0v2"/></svg></button><button id="topSettings" aria-label="Ayarlar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 2.5 2 .9 2.2-1.3 2.8 2.8-1.3 2.2.9 2 2.5.6v4l-2.5.6-.9 2 1.3 2.2-2.8 2.8-2.2-1.3-2 .9-.6 2.5h-4l-.6-2.5-2-.9-2.2 1.3-2.8-2.8 1.3-2.2-.9-2L1 15.7v-4l2.5-.6.9-2L3.1 6.9l2.8-2.8 2.2 1.3 2-.9z" transform="translate(1 0) scale(.91)"/></svg></button></div></header>
 <main><div id="error" class="error" role="alert"></div><div id="main"><section>Bağlantı kontrol ediliyor…</section></div></main>
 <button id="pet" aria-label="Hologramla konuş"><span class="projection"></span><canvas id="miniCat" class="holo-model holo-projection" role="img" aria-label="Gerçekçi kedi hologramı"></canvas></button>
@@ -287,6 +292,17 @@ body.constellation-home .focused-profile.call-absorbed{opacity:0!important;point
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
+// Shared visual-only lifecycle for future voice messages, voice calls and notification scenes.
+// Each begin returns an idempotent cleanup; overlapping events keep the background dimmed.
+window.WassGoCommunicationFocus=(()=>{
+ const kinds=new Set(['message','voice-message','voice-call','video-call','notification']);
+ const tokens=new Set();
+ function sync(){if(tokens.size)document.body.setAttribute('data-wg-communication-focus','active');else document.body.removeAttribute('data-wg-communication-focus')}
+ return Object.freeze({
+  begin(kind){if(!kinds.has(kind))throw new TypeError('Unknown communication scene');const token=Symbol(kind);tokens.add(token);sync();return ()=>{tokens.delete(token);sync()}},
+  clear(){tokens.clear();sync()}
+ });
+})();
 
 
 function drawCrystalPanel(){
@@ -388,7 +404,7 @@ const setNotice=t=>{state.notice=t;if($('notice'))$('notice').textContent=t;};
 function stopListening(){state.epoch++;let id=state.listener;state.listener=null;if(id&&db)db.removeSnapshotListener({callbackId:id}).catch(()=>{});}
 function bound(fn){return async(...args)=>{clearError();try{await fn(...args)}catch(e){error(e)}}}
 function action(id,fn){const el=$(id);if(el)el.onclick=bound(fn)}
-function begin(p){if(typeof v26Exit!=='undefined'&&v26Exit)v26Exit();cancelCallDemo(false);clearCenteredProfiles();stopProfileDrift();if(state.page==='assistant'&&p!=='assistant')stopVoice();stopListening();document.body.dataset.page=p;document.body.classList.toggle('constellation-home',p==='chat'&&!!state.user);document.body.classList.remove('home-controls');const brand=$('homeBrand');if(state.user){brand.setAttribute('role','button');brand.setAttribute('tabindex','0');brand.setAttribute('aria-label',p==='chat'?'WassGo, sohbetlerini aç':'WassGo, ana ekrana dön');}else{brand.removeAttribute('role');brand.removeAttribute('tabindex');brand.removeAttribute('aria-label');}drawAtmosphere();state.page=p;state.active=null;clearError();document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===(p==='thread'||p==='inbox'?'chat':p)));document.body.classList.toggle('silver',data.theme==='silver');$('pet').hidden=p==='assistant';$('pet').style.transform='';$('pet').dataset.pose='idle';refreshPet();roamAt=Date.now()+10000;walkStart=0;lastX=0;walkBlend=0;stageEntry=Date.now();stageOffset=0}
+function begin(p){window.WassGoCommunicationFocus.clear();if(typeof v26Exit!=='undefined'&&v26Exit)v26Exit();cancelCallDemo(false);clearCenteredProfiles();stopProfileDrift();if(state.page==='assistant'&&p!=='assistant')stopVoice();stopListening();document.body.dataset.page=p;document.body.classList.toggle('constellation-home',p==='chat'&&!!state.user);document.body.classList.remove('home-controls');const brand=$('homeBrand');if(state.user){brand.setAttribute('role','button');brand.setAttribute('tabindex','0');brand.setAttribute('aria-label',p==='chat'?'WassGo, sohbetlerini aç':'WassGo, ana ekrana dön');}else{brand.removeAttribute('role');brand.removeAttribute('tabindex');brand.removeAttribute('aria-label');}drawAtmosphere();state.page=p;state.active=null;clearError();document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===(p==='thread'||p==='inbox'?'chat':p)));document.body.classList.toggle('silver',data.theme==='silver');$('pet').hidden=p==='assistant';$('pet').style.transform='';$('pet').dataset.pose='idle';refreshPet();roamAt=Date.now()+10000;walkStart=0;lastX=0;walkBlend=0;stageEntry=Date.now();stageOffset=0}
 function render(p='chat'){
 begin(p);
 const signed=!!state.user;let h='';
@@ -861,7 +877,7 @@ function info(t){$('status').textContent=t}function speak(t){info(t);voiceFallba
 function cancelTimers(){timers.forEach(clearTimeout);timers=[]}function later(fn,t){timers.push(setTimeout(fn,reduced?Math.min(100,t):t))}
 function set(s){state=s;stage.dataset.state=s;start=performance.now();$('caption').textContent=({idle:'Nova hazır',forming:'Enerji birleşiyor',envelope:'Yeni holografik mesaj',opening:'Enerji elleri oluşuyor',open:'Mesaj açık',reply:'Yanıt hazırlanıyor',confirm:'Gönderme onayı bekleniyor',sent:'Test yanıtı kaydedildi',closing:'Hologram çözülüyor'})[s];sync();updateAudio();if(!raf)raf=requestAnimationFrame(frame)}
 function sync(){const active=['open','reply','confirm','sent'].includes(state);$('receive').disabled=state!=='idle';$('sample').disabled=state!=='idle';root.querySelectorAll('[data-cmd]').forEach(b=>{const c=b.dataset.cmd;b.disabled=c==='aç'?state!=='envelope':c==='kapat'?['idle','closing'].includes(state):c==='yanıtla'? !['open','sent'].includes(state):!active});$('reply').hidden=state!=='reply';$('confirm').hidden=state!=='confirm';$('review').disabled=!$('draft').value.trim();}
-function showNotice(on){$('notice').classList.toggle('show',on)}function showGlass(on){const g=$('glass');g.classList.toggle('show',on);g.classList.toggle('hide',!on);g.setAttribute('aria-hidden',String(!on));document.body.classList.toggle('v29-card-open',on)}
+function showNotice(on){$('notice').classList.toggle('show',on)}function showGlass(on){const g=$('glass');g.classList.toggle('show',on);g.classList.toggle('hide',!on);g.setAttribute('aria-hidden',String(!on))}
 function receive(){if(state!=='idle')return;msg=samples[+$('sample').value];for(const i of ['1','2']){$('name'+i).textContent=msg.name;$('initial'+i).textContent=msg.name[0];const avatar=[...document.querySelectorAll('#sampleChats .star-bubble')].find(el=>el.dataset.sampleName===msg.name)?.querySelector('.avatar');const bg=avatar&&getComputedStyle(avatar).backgroundImage;if(bg&&bg!=='none'){$('initial'+i).style.backgroundImage=bg;$('initial'+i).style.backgroundSize='cover';$('initial'+i).style.backgroundPosition='center';$('initial'+i).style.color='transparent'}else{$('initial'+i).style.backgroundImage='';$('initial'+i).style.color=''}}$('bodymsg').textContent=msg.msg;$('time').textContent=msg.time;$('draft').value='';draftSnapshot='';showGlass(false);showNotice(false);set('forming');ensureAudio();info('Nova, holografik zarfı oluşturuyor.');later(()=>{showNotice(true);set('envelope');speak('Elif, '+msg.from+' mesajın var.')},1400)}
 function open(){if(state!=='envelope')return;stopVoice();showNotice(false);set('opening');info('Zarf parçacıklara ayrılıyor; altın ve turkuaz eller oluşuyor.');later(()=>showGlass(true),1750);later(()=>{set('open');info('Mesaj açık. Oku, yanıtla, hafızana kaydet veya kapat diyebilirsin.')},3000)}
 function close(){if(['idle','closing'].includes(state))return;cancelTimers();stopRec();stopVoice();showNotice(false);showGlass(false);set('closing');info('Hologram parçacıklara ayrılıyor.');later(()=>{set('idle');msg=null;exit()},1250)}
@@ -959,7 +975,7 @@ if(state==='closing'){let p=ease(elapsed/1250);beams(mx,my,.6*(1-p),t);clouds(mx
 if(moving)raf=requestAnimationFrame(frame)}
 const visibility=()=>{if(document.hidden){stopRec();stopVoice();return}if(state!=='idle'&&state!=='closing')ensureAudio();if(!raf)raf=requestAnimationFrame(frame)};document.addEventListener('visibilitychange',visibility);sync();resize();
 
- $('controls').hidden=true; const exit=()=>{cancelTimers();stopRec();stopVoice();ro.disconnect();document.removeEventListener('visibilitychange',visibility);state='idle';if(raf)cancelAnimationFrame(raf);raf=0;host.remove();v26Exit=null;document.body.classList.remove('v26-messaging','v29-card-open');};
+ $('controls').hidden=true; const exit=()=>{cancelTimers();stopRec();stopVoice();ro.disconnect();document.removeEventListener('visibilitychange',visibility);state='idle';if(raf)cancelAnimationFrame(raf);raf=0;host.remove();v26Exit=null;document.body.classList.remove('v26-messaging');};
  $('exit').onclick=exit;v26Exit=exit;document.body.classList.add('v26-messaging');
  receive();
  })(root,{
