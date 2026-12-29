@@ -132,6 +132,7 @@ public class NovaSpeech extends Plugin {
                 if (rec.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) throw new IOException("Mikrofon başlamadı");
                 call.resolve(); resolved = true;
                 short[] samples = new short[1600];
+                NovaVoiceGain voiceGain = new NovaVoiceGain();
                 int seenEpoch = -1;
                 while (current(token)) {
                     int n = rec.read(samples, 0, samples.length);
@@ -142,7 +143,9 @@ public class NovaSpeech extends Plugin {
                     if (!selected.equals(wanted)) { recognizer.close(); recognizer = null; recognizer = recognizerFor(m,dynamic,wanted); selected = wanted; seenEpoch = -1; }
                     if (!armed) { seenEpoch = -1; continue; }
                     int epoch = armEpoch;
-                    if (seenEpoch != epoch) { recognizer.reset(); seenEpoch = epoch; }
+                    if (seenEpoch != epoch) { recognizer.reset(); voiceGain.reset(); seenEpoch = epoch; }
+                    // Local low-volume enhancement before passing PCM to Vosk.
+                    voiceGain.process(samples, n);
                     // Endpointing remains inside one AudioRecord stream; no Android SpeechRecognizer restarts.
                     if (recognizer.acceptWaveForm(samples, n)) {
                         String result = new JSONObject(recognizer.getResult()).optString("text", "").trim();
@@ -179,3 +182,4 @@ public class NovaSpeech extends Plugin {
         worker.shutdown();
     }
 }
+
