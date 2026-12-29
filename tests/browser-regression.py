@@ -66,7 +66,7 @@ with sync_playwright() as pw:
  page.evaluate("data.greetOnOpen=true;data.quiet=false;save();render('chat');captureView()")
  page.emulate_media(reduced_motion='no-preference')
  page.reload();page.wait_for_function("state.ready && state.user && document.querySelector('#miniCat')")
- page.evaluate("window.jawFrames=[];const paint=WassGoHologram.paint;WassGoHologram.paint=(c,o)=>{if(c.id==='miniCat')jawFrames.push(WassGoHologram.signals(o).mouth);return paint(c,o)}")
+ page.evaluate("()=>{window.jawFrames=[];const paint=WassGoHologram.paint;WassGoHologram.paint=(c,o)=>{if(c?.id==='miniCat')jawFrames.push(WassGoHologram.signals(o).mouth);return paint(c,o)}}")
  page.wait_for_function("testEvents.spoken.some(x=>x.startsWith('Merhaba! Ben buradayım'))",timeout=12000)
  page.wait_for_function("jawFrames.some(x=>x>0)")
  page.wait_for_function("greeted && !speaking")
@@ -84,3 +84,4 @@ with sync_playwright() as pw:
  assert not errors,errors
  print('V30: profile, notes/memory, thread/draft, recreate, send, voice suspend/resume, hologram demo, call demo, restored home greeting, jaw motion, warm resume, quiet mode: PASS')
  browser.close()
+
