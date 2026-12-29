@@ -4,7 +4,7 @@
 const VIEW_PAGES = new Set(['chat','inbox','thread','profile','assistant','calls','status']);
 const viewKey = uid => 'wg:view:v1:'+uid;
 let appForeground=true, lifecyclePaused=false, resumeVoice=null, appLifecycleHandle=null;
-let backgroundAt=0, animationPausedMs=0;
+let backgroundAt=0, animationPausedMs=0,lastCheckpoint=null,checkpointTimer=null;
 function animationNow(){return Date.now()-animationPausedMs-(backgroundAt?Date.now()-backgroundAt:0)}
 function isForeground(){return appForeground&&!document.hidden&&!lifecyclePaused}
 function captureView(){
@@ -18,7 +18,7 @@ function captureView(){
  }
  if(state.page==='chat'&&centeredProfile?.source?.dataset?.sampleName&&!callDemo) saved.selected=centeredProfile.source.dataset.sampleName;
  if(state.page==='assistant') saved.voiceWasActive=!!(voiceSession||resumeVoice);
- try{localStorage.setItem(viewKey(uid),JSON.stringify(saved))}catch{}
+ try{const key=viewKey(uid),value=JSON.stringify(saved);if(lastCheckpoint?.key!==key||lastCheckpoint.value!==value){localStorage.setItem(key,value);lastCheckpoint={key,value}}}catch{}
 }
 function restoreView(uid){
  let saved;
@@ -39,7 +39,7 @@ function restoreView(uid){
  }
  captureView();return true;
 }
-function forgetView(uid){if(uid)try{localStorage.removeItem(viewKey(uid))}catch{}}
+function forgetView(uid){if(lastCheckpoint?.key===viewKey(uid))lastCheckpoint=null;if(uid)try{localStorage.removeItem(viewKey(uid))}catch{}}
 function syncLifecycle(){
  const nextPaused=!appForeground||document.hidden;
  if(nextPaused===lifecyclePaused)return;
@@ -70,7 +70,7 @@ function installLifecycle(){
  document.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement?.matches?.('input,select,textarea'))document.body.classList.remove('keyboard')},150));
  window.addEventListener('pagehide',captureView);
  // Element scroll does not bubble; capture handles the current message pane.
- document.addEventListener('scroll',e=>{if(e.target?.id==='messages')captureView()},true);
+ document.addEventListener('scroll',e=>{if(e.target?.id==='messages'){clearTimeout(checkpointTimer);checkpointTimer=setTimeout(captureView,180)}},true);
  new MutationObserver(()=>captureView()).observe(document.body,{attributes:true,attributeFilter:['data-page']});
  const app=cap?.Plugins?.App;
  if(app?.addListener){

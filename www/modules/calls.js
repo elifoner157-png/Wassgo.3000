@@ -9,12 +9,7 @@ function cancelCallDemo(animate=true){
  $('callPanel')?.remove();$('callBeams')?.remove();
  if(centeredProfile?.source===entry.source){centeredProfile.clone.classList.remove('call-absorbed','call-ringing');if(animate)centeredProfile.clone.style.opacity='1';releaseCenteredProfile(animate)}
 }
-function callCommand(text){
- const t=String(text||'').toLocaleLowerCase('tr-TR').trim().replace(/[^a-zçğıöşü\s]/g,' ');
- if(/(^|\s)(reddet|redd et|ret et|kapat|bitir|açma|istemiyorum|hayır)(\s|$)/.test(t))return 'reject';
- if(/(^|\s)(aç|kabul et|cevapla)(\s|$)/.test(t))return 'accept';
- return '';
-}
+function callCommand(text){return WassGoCommandKit.callDecision(text)}
 function finishCallDecision(entry,decision){
  if(!callLive(entry))return;
  if(decision==='reject'){cancelCallDemo(true);return;}
@@ -23,17 +18,17 @@ function finishCallDecision(entry,decision){
 
 }
 function stopCallSpeech(entry){
- entry.recognizing=false;entry.starting=false;
+ entry.recognizing=false;entry.starting=false;WassGoMic.release(entry.micLease);entry.micLease=null;
  const session=entry.speechSession;entry.speechSession=0;
- if(session)novaSpeech?.stop({session}).catch(()=>{});
+ if(session)queueNovaStop(session);
  for(const listener of entry.speechListeners||[])listener.remove().catch(()=>{});
  entry.speechListeners=[];
 }
 async function listenForCall(entry){
  if(!callLive(entry)||entry.starting||entry.recognizing||!isForeground())return;
  if(!novaSpeech?.start){error('Sessiz ses motoru bulunamadı.');return;}
- const session=++callSpeechId;entry.speechSession=session;entry.starting=true;entry.speechListeners=[];
- const active=()=>callLive(entry)&&entry.speechSession===session;
+ const lease=WassGoMic.claim("call-demo");if(!lease)return;entry.micLease=lease;const session=++callSpeechId;entry.speechSession=session;entry.starting=true;entry.speechListeners=[];
+ const active=()=>callLive(entry)&&entry.speechSession===session&&WassGoMic.owns(lease);
  try{
   let perm=await speech.checkPermissions();if(!active())return;
   if(perm.speechRecognition!=='granted')perm=await speech.requestPermissions();
@@ -42,7 +37,7 @@ async function listenForCall(entry){
   if(!isForeground())return;
   const result=await novaSpeech.addListener('result',event=>{
    if(!active()||!isForeground()||speaking||entry.announcing||event.session!==session)return;
-   const decision=callCommand(event.text);if(decision)finishCallDecision(entry,decision);
+   WassGoCommands.dispatch('call-demo',event.text,'voice');
   });
   if(!active()){await result.remove();return;}entry.speechListeners.push(result);
   const failure=await novaSpeech.addListener('voiceError',event=>{
@@ -50,18 +45,18 @@ async function listenForCall(entry){
    stopCallSpeech(entry);error('Ses tanıma kesildi. Nova’ya dokunarak tekrar başlatabilirsin.');
   });
   if(!active()){await failure.remove();return;}entry.speechListeners.push(failure);
-  await novaSpeech.start({session,armed:!entry.announcing&&!speaking});
-  if(!active()){await novaSpeech.stop({session});return;}
+  await startNovaCapture({session,armed:!entry.announcing&&!speaking},lease);
+  if(!active()){await queueNovaStop(session);return;}
   entry.recognizing=true;
  }catch(e){if(active()){stopCallSpeech(entry);error(e?.message||'Ses tanıma başlatılamadı.');}}
- finally{if(active())entry.starting=false;}
+ finally{if(active()){entry.starting=false;if(!entry.recognizing&&!isForeground())stopCallSpeech(entry)}}
 }
 function bindCallTouch(el,entry,allowAccept){
  let timer=0,held=false;
- el.onpointerdown=()=>{held=false;timer=setTimeout(()=>{held=true;finishCallDecision(entry,'reject')},850)};
+ el.onpointerdown=()=>{held=false;timer=setTimeout(()=>{held=true;if(callLive(entry))WassGoCommands.dispatch('call-demo','reddet','touch')},850)};
  el.onpointerup=el.onpointercancel=el.onpointerleave=()=>clearTimeout(timer);
  el.oncontextmenu=e=>e.preventDefault();
- el.onclick=e=>{e.stopPropagation();if(!held&&allowAccept)finishCallDecision(entry,'accept');};
+ el.onclick=e=>{e.stopPropagation();if(!held&&allowAccept&&callLive(entry))WassGoCommands.dispatch('call-demo','aç','touch');};
 }
 function showCallPanel(entry){
  if(!callLive(entry)||$('callPanel'))return;

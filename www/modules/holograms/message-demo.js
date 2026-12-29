@@ -28,22 +28,22 @@ function updateAudio(forceOff=false){
 }
 async function ensureAudio(){
  if(entry||!bridge.native||!isForeground()||state==='idle'||state==='closing')return;
- const e={id:bridge.next(),rev:0,queue:Promise.resolve(),ready:false,armed:false,mode:'message',listeners:[]};entry=e;
+ const lease=bridge.claim();if(!lease)return;const e={lease,id:bridge.next(),rev:0,queue:Promise.resolve(),ready:false,armed:false,mode:'message',listeners:[]};entry=e;
  try{
   if(!await bridge.permission()||entry!==e)throw Error('permission');
   const result=await bridge.result(ev=>{
-   if(entry!==e||!e.armed||speakingNow||ev.session!==e.id||ev.mode&&ev.mode!==e.mode)return;
+   if(entry!==e||!e.armed||!bridge.owns(e.lease)||!isForeground()||speakingNow||ev.session!==e.id||ev.mode&&ev.mode!==e.mode)return;
    const t=(ev.text||'').trim();if(!t||t.includes('[unk]'))return;
    if(state==='reply'&&e.mode==='dictate'){$('draft').value=t;review()}else command(t);
   });if(entry!==e){await result.remove();return}e.listeners.push(result);
   const error=await bridge.error(ev=>{if(entry===e&&ev.session===e.id){audioFailed=true;hint('Ses tanıma durdu. Zarf simgesinden tekrar başlatabilirsin.');stopRec()}});
   if(entry!==e){await error.remove();return}e.listeners.push(error);
-  await bridge.start({session:e.id,mode:'message',armed:false});
+  await bridge.start({session:e.id,mode:'message',armed:false},e.lease);
   if(entry!==e){await bridge.stopSession({session:e.id});return}
   e.ready=true;audioFailed=false;hint('');updateAudio();
  }catch(err){if(entry===e){audioFailed=true;stopRec();hint('Ses tanıma kullanılamadı. Mikrofon iznini kontrol et.')} }
 }
-function stopRec(){const e=entry;entry=null;if(!e)return;e.armed=false;e.rev++;bridge.stopSession({session:e.id}).catch(()=>{});e.listeners.forEach(l=>l.remove())}
+function stopRec(){const e=entry;entry=null;if(!e)return;e.armed=false;e.rev++;bridge.release(e.lease);bridge.stopSession({session:e.id}).catch(()=>{});e.listeners.forEach(l=>l.remove())}
 
 const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}, mix=(a,b,t)=>a+(b-a)*t,clamp=x=>Math.max(0,Math.min(1,x));
 function say(t){if(bridge.native){const vg=++voiceGeneration;speakingNow=true;updateAudio(true).then(async()=>{if(vg!==voiceGeneration)return;let ok=false;try{ok=await bridge.say(t)}catch{}if(vg!==voiceGeneration)return;speakingNow=false;if(!ok&&!bridge.isQuiet())voiceFallback?.();updateAudio()});return true;}if(!('speechSynthesis'in window)||!('SpeechSynthesisUtterance'in window))return false;try{const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';u.rate=.94;speechSynthesis.cancel();speechSynthesis.speak(u);return true}catch{return false}}
@@ -67,8 +67,20 @@ function send(){if(state!=='confirm'||!draftSnapshot)return;set('sent');speak('T
 function cancel(){if(state!=='confirm')return;stopVoice();set('reply');info('Onay iptal edildi. Yanıtını düzenleyebilirsin.')}
 function saveMemory(){if(!msg||!['open','reply','confirm','sent'].includes(state))return;if(!memory.includes(msg))memory.push(msg);renderMemory();speak('Mesajı bu oturumdaki test hafızama kaydettim.')}
 function renderMemory(){$('count').textContent=memory.length;$('stored').replaceChildren(...memory.map(m=>{const li=document.createElement('li');li.textContent=m.name+': '+m.msg;return li}))}
-function command(raw){const t=raw.toLocaleLowerCase('tr-TR').replace(/[.,!?]/g,'').trim().replace(/^nova\s+/,'');if(['aç','mesajı aç','ac'].includes(t)){if(state==='envelope')open();else info('Önce yeni mesaj gelmeli.');return}if(['oku','mesajı oku'].includes(t)){if(msg&&['open','reply','confirm','sent'].includes(state))speak(msg.name+' şöyle yazmış: '+msg.msg);else info('Önce mesajı aç.');return}if(['yanıtla','cevap ver','cevapla','yanitla'].includes(t)){reply();return}if(['kapat','mesajı kapat'].includes(t)){close();return}if(['hafızana kaydet','hafızaya kaydet','kaydet'].includes(t)){saveMemory();return}if(['gönder','evet gönder','onayla','evet'].includes(t)){if(state==='confirm')send();else if(state==='reply')review();else info('Önce yanıt hazırla.');return}if(['vazgeç','hayır','iptal'].includes(t)){cancel();return}info('Komut anlaşılmadı: '+raw)}
-$('receive').onclick=receive;root.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>command(b.dataset.cmd));$('notice').onclick=open;$('fx').onclick=()=>{if(state==='envelope')open()};$('review').onclick=review;$('draft').oninput=sync;$('send').onclick=send;$('cancel').onclick=cancel;$('clear').onclick=()=>{memory=[];renderMemory();info('Test hafızası temizlendi.')};$('cmdform').onsubmit=e=>{e.preventDefault();command($('cmd').value);$('cmd').value=''};
+function executeMessageCommand(raw){switch(WassGoCommandKit.messageIntent(raw)){
+ case 'open':if(state==='envelope')open();else info('Önce yeni mesaj gelmeli.');break;
+ case 'read':if(msg&&['open','reply','confirm','sent'].includes(state))speak(msg.name+' şöyle yazmış: '+msg.msg);else info('Önce mesajı aç.');break;
+ case 'reply':reply();break;
+ case 'close':close();break;
+ case 'memory':saveMemory();break;
+ case 'confirm':if(state==='confirm')send();else if(state==='reply')review();else info('Önce yanıt hazırla.');break;
+ case 'cancel':cancel();break;
+ default:info('Komut anlaşılmadı: '+raw);
+ }}
+function command(raw,source='voice'){return WassGoCommands.dispatch('message-demo',raw,source)}
+const unregisterCommand=WassGoCommands.register('message-demo',executeMessageCommand,()=>host.isConnected&&!!v26Exit);
+
+$('receive').onclick=receive;root.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>command(b.dataset.cmd,'touch'));$('notice').onclick=open;$('fx').onclick=()=>{if(state==='envelope')open()};$('review').onclick=review;$('draft').oninput=sync;$('send').onclick=send;$('cancel').onclick=cancel;$('clear').onclick=()=>{memory=[];renderMemory();info('Test hafızası temizlendi.')};$('cmdform').onsubmit=e=>{e.preventDefault();command($('cmd').value,'keyboard');$('cmd').value=''};
 let seed=3000;const rand=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296};const pts=[];
 // Original anatomical hand surface sampled in 3D: xyz and surface normals.
 const handBytes=atob(WASSGO_HAND_POINTS_BASE64),handCount=handBytes.length/6;
@@ -155,7 +167,7 @@ if(state==='closing'){let p=ease(elapsed/1250);beams(mx,my,.6*(1-p),t);clouds(mx
 if(moving)raf=requestAnimationFrame(frame)}
 window.WassGoMessageDemoLifecycle={pause(){pauseScene();stopRec();stopVoice();if(raf)cancelAnimationFrame(raf);raf=0},resume(){resumeScene();if(state!=='idle'&&state!=='closing')ensureAudio();if(!raf)raf=requestAnimationFrame(frame)}};sync();resize();
 
- $('controls').hidden=true; const exit=()=>{cancelTimers();stopRec();stopVoice();ro.disconnect();window.WassGoMessageDemoLifecycle=null;state='idle';if(raf)cancelAnimationFrame(raf);raf=0;host.remove();v26Exit=null;document.body.classList.remove('v26-messaging');};
+ $('controls').hidden=true; const exit=()=>{unregisterCommand();cancelTimers();stopRec();stopVoice();ro.disconnect();window.WassGoMessageDemoLifecycle=null;state='idle';if(raf)cancelAnimationFrame(raf);raf=0;host.remove();v26Exit=null;document.body.classList.remove('v26-messaging');};
  $('exit').onclick=exit;v26Exit=exit;document.body.classList.add('v26-messaging');
  receive();
  })(root,{
@@ -167,10 +179,13 @@ window.WassGoMessageDemoLifecycle={pause(){pauseScene();stopRec();stopVoice();if
  permission:async()=>{let p=await speech.checkPermissions();if(p.speechRecognition!=='granted')p=await speech.requestPermissions();return p.speechRecognition==='granted'},
  result:fn=>novaSpeech.addListener('result',fn),
  error:fn=>novaSpeech.addListener('voiceError',fn),
- start:args=>novaSpeech.start(args),
+ claim:()=>WassGoMic.claim("message-demo"),
+ owns:lease=>WassGoMic.owns(lease),
+ release:lease=>WassGoMic.release(lease),
+ start:(args,lease)=>startNovaCapture(args,lease),
  mode:args=>novaSpeech.setMode(args),
  armed:args=>novaSpeech.setArmed(args),
- stopSession:args=>novaSpeech.stop(args)
+ stopSession:args=>queueNovaStop(args.session)
 });
 }
 

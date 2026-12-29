@@ -10,6 +10,8 @@ async function init(){
  }catch(e){state.ready=true;render('chat');error(e)}
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>render(b.dataset.page));$('homeBrand').onclick=()=>{if(state.user)render(state.page==='chat'?'inbox':'chat')};$('homeBrand').onkeydown=e=>{if(state.user&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('homeBrand').click()}};$('topProfile').onclick=()=>render('profile');$('topSettings').onclick=()=>{render('profile');$('appearanceSettings')?.scrollIntoView?.({block:'start'})};$('pet').onclick=()=>{if(callDemo){listenForCall(callDemo);return;}render('assistant');greetCat()};
+WassGoCommands.register('assistant',respond,()=>state.page==='assistant'&&!callDemo&&!v26Exit&&!data.quiet);
+WassGoCommands.register('call-demo',raw=>{const decision=callCommand(raw);if(decision&&callDemo)finishCallDecision(callDemo,decision);return decision},()=>!!callDemo&&state.page==='chat');
 loadData();render('chat');installLifecycle();
 
 init();

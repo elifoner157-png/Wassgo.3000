@@ -16,7 +16,7 @@ MOCK="""(() => {
  if(!localStorage.getItem('wg:'+uid))localStorage.setItem('wg:'+uid,JSON.stringify({name:'Test',notes:['korunacak not'],memory:['korunacak hafıza'],greetOnOpen:false}));
  })();"""
 with sync_playwright() as pw:
- browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
+ browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH') or None,headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
  context=browser.new_context(viewport={'width':390,'height':844},device_scale_factor=1,reduced_motion='reduce')
  context.add_init_script(MOCK)
  page=context.new_page(); errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
@@ -48,6 +48,7 @@ with sync_playwright() as pw:
  page.evaluate("testEvents.app({isActive:true});testEvents.app({isActive:true})")
  page.wait_for_function("testEvents.voice===2")
  assert page.evaluate("state.page")== 'assistant'
+ assert page.evaluate("WassGoMic.owner()")=='assistant'
  page.evaluate("stopVoice();render('chat');v26OpenMessageTest()")
  page.wait_for_selector('#v26-message-host');page.wait_for_timeout(300)
  assert page.evaluate("!!document.querySelector('#v26-message-host').shadowRoot.querySelector('#fx')")
