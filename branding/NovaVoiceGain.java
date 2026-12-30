@@ -9,9 +9,15 @@ import java.util.Arrays;
  */
 final class NovaVoiceGain {
     private static final int HISTORY = 24;
-    private static final double MAX_GAIN = 12.0;
-    private static final double TARGET_RMS = 1400.0;
-    private static final double MIN_FLOOR = 8.0;
+    private final double maxGain, targetRms, minFloor, minThreshold, floorRatio, calibrationFloor;
+    NovaVoiceGain() { this("quiet", Double.NaN); }
+    NovaVoiceGain(String profile, double ambientDb) {
+        if ("normal".equals(profile)) { maxGain=4.0; targetRms=1000; minFloor=16; minThreshold=30; floorRatio=1.6; }
+        else if ("whisper".equals(profile)) { maxGain=24.0; targetRms=2200; minFloor=4; minThreshold=8; floorRatio=1.25; }
+        else { maxGain=12.0; targetRms=1400; minFloor=8; minThreshold=15; floorRatio=1.35; }
+        calibrationFloor = Double.isFinite(ambientDb) && ambientDb >= -90 && ambientDb <= -25
+            ? Math.max(minFloor, 32768.0 * Math.pow(10.0, ambientDb / 20.0)) : Double.NaN;
+    }
     private static final double LIMIT_PEAK = 30000.0;
     private final double[] history = new double[HISTORY];
     private final double[] sorted = new double[HISTORY];
@@ -35,17 +41,21 @@ final class NovaVoiceGain {
         double rms = Math.sqrt((double) squares / length);
         // Bootstrap from a few frames before adding gain. Lower quartile of the
         // preceding ~2.4 seconds follows the quiet interval, not transient peaks.
-        double floor = MIN_FLOOR;
+        double floor = Double.isFinite(calibrationFloor) ? calibrationFloor : minFloor;
         if (count >= 3) {
             System.arraycopy(history, 0, sorted, 0, count);
             Arrays.sort(sorted, 0, count);
-            floor = Math.max(MIN_FLOOR, sorted[(count - 1) / 4]);
+            double measured = Math.max(minFloor, sorted[(count - 1) / 4]);
+            // A measured floor seeds the first frames; current room conditions
+            // gradually take precedence after the first ~1.5 seconds.
+            double weight = Double.isFinite(calibrationFloor) ? Math.max(0, 1.0 - count / 15.0) : 0;
+            floor = weight > 0 ? calibrationFloor * weight + measured * (1 - weight) : measured;
         }
         history[cursor] = rms;
         cursor = (cursor + 1) % HISTORY;
         if (count < HISTORY) count++;
-        double threshold = Math.max(15.0, floor * 1.35);
-        if (count <= 3 || rms <= threshold || peak == 0 || rms >= TARGET_RMS) {
+        double threshold = Math.max(minThreshold, floor * floorRatio);
+        if ((count <= 3 && !Double.isFinite(calibrationFloor)) || rms <= threshold || peak == 0 || rms >= targetRms) {
             gain = 1.0;
             return;
         }
@@ -53,7 +63,7 @@ final class NovaVoiceGain {
         // Gradually increase gain only when the signal rises above the ambient
         // estimate. Loud/peaky signals pass through unchanged, preserving speech.
         double strength = Math.min(1.0, (rms - threshold) / Math.max(8.0, threshold * 0.55));
-        double requested = 1.0 + (Math.min(MAX_GAIN, TARGET_RMS / rms) - 1.0) * strength;
+        double requested = 1.0 + (Math.min(maxGain, targetRms / rms) - 1.0) * strength;
         double safeGain = Math.max(1.0, LIMIT_PEAK / peak);
         double from = Math.min(gain, safeGain);
         double to = Math.min(safeGain, from + (requested - from) * 0.8);

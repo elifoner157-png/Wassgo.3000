@@ -138,10 +138,12 @@ public class NovaSpeech extends Plugin {
         int token = generation.get();
         session = id; mode = validMode(call.getString("mode")); armed = Boolean.TRUE.equals(call.getBoolean("armed"));
         final boolean preferMic = !"recognition".equals(call.getString("source"));
-        worker.execute(() -> capture(call, token, id, preferMic));
+        final String profile = call.getString("profile", "quiet");
+        final Float ambientDb = call.getFloat("ambientDb", Float.NaN);
+        worker.execute(() -> capture(call, token, id, preferMic, profile, ambientDb == null ? Double.NaN : ambientDb.doubleValue()));
     }
     private boolean current(int token) { return generation.get() == token && foreground; }
-    private void capture(PluginCall call, int token, int id, boolean preferMic) {
+    private void capture(PluginCall call, int token, int id, boolean preferMic, String profile, double ambientDb) {
         AudioRecord rec = null; Recognizer recognizer = null; boolean resolved = false;
         try {
             Model m = getModel();
@@ -169,7 +171,7 @@ public class NovaSpeech extends Plugin {
                 JSObject started = new JSObject(); started.put("source", source);
                 call.resolve(started); resolved = true;
                 short[] samples = new short[1600];
-                NovaVoiceGain voiceGain = new NovaVoiceGain();
+                NovaVoiceGain voiceGain = new NovaVoiceGain(profile, actual == requested ? ambientDb : Double.NaN);
                 int seenEpoch = -1, meterTick = 0;
                 while (current(token)) {
                     int n = rec.read(samples, 0, samples.length);

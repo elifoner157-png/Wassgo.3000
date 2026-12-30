@@ -9,7 +9,7 @@ MOCK="""(() => {
  const messages=[{id:'m1',data:{senderId:other,text:'Deneme mesajı',createdAt:1700000000000}}];
  const auth={addListener:async()=>({remove:async()=>{}}),getCurrentUser:async()=>({user:{uid,phoneNumber:'+900000000000'}}),signOut:async()=>{}};
  const db={addCollectionSnapshotListener:async(o,fn)=>{let id=String(++ids);listeners[id]=fn;queueMicrotask(()=>fn({snapshots:o.reference==='chats'?[{id:[uid,other].sort().join(':'),data:{members:[uid,other]}}]:messages}));return {callbackId:id}},removeSnapshotListener:async({callbackId})=>{delete listeners[callbackId]},getCollection:async()=>({snapshots:messages}),addDocument:async(o)=>{testEvents.sent.push(o)},setDocument:async()=>{}};
- let pendingSpeech=null; const speech={available:async()=>({available:true}),checkPermissions:async()=>({speechRecognition:'granted'}),requestPermissions:async()=>({speechRecognition:'granted'}),start:()=>{testEvents.voice++;return new Promise(resolve=>{pendingSpeech=resolve})},stop:async()=>{testEvents.stops++;const resolve=pendingSpeech;pendingSpeech=null;resolve?.({matches:[]})}};
+ let pendingSpeech=null; testEvents.resolveSystem=text=>{const resolve=pendingSpeech;pendingSpeech=null;resolve?.({matches:[text]})}; const speech={available:async()=>({available:true}),checkPermissions:async()=>({speechRecognition:'granted'}),requestPermissions:async()=>({speechRecognition:'granted'}),start:()=>{testEvents.voice++;return new Promise(resolve=>{pendingSpeech=resolve})},stop:async()=>{testEvents.stops++;const resolve=pendingSpeech;pendingSpeech=null;resolve?.({matches:[]})}};
  const playbackListeners=new Set();testEvents.emitPlayback=id=>playbackListeners.forEach(fn=>fn({id}));
  const tts={getSupportedLanguages:async()=>({languages:['tr-TR']}),addListener:async(name,fn)=>{if(name==='wassGoPlaybackStart')playbackListeners.add(fn);return {remove:async()=>playbackListeners.delete(fn)}},speak:async(o)=>{testEvents.spoken.push(o.text);const home=o.text.startsWith("Merhaba! Ben buradayım");if(home)await new Promise(r=>{testEvents.releaseHomeStart=r});testEvents.emitPlayback(o.wassGoSpeechId);if(home)await new Promise(r=>setTimeout(r,800))},stop:async()=>{}};
  const nativeListeners={};testEvents.emitNative=(name,e)=>(nativeListeners[name]||new Set()).forEach(fn=>fn(e));
@@ -67,10 +67,30 @@ with sync_playwright() as pw:
  assert page.evaluate("callDemo===null")
  page.evaluate("testEvents.app({isActive:false});testEvents.app({isActive:true})")
  page.wait_for_function("WassGoMic.owner()===null && !testEvents.capture")
+ # Compare system engine; it must not dispatch commands or overlap the local mic.
+ page.locator('#micEngine').select_option('system')
+ page.locator('#micTestStart').click()
+ page.wait_for_function("testEvents.voice===3 && micDiagnostic?.systemActive")
+ page.evaluate("()=>testEvents.resolveSystem('aramayı aç')")
+ page.wait_for_function("WassGoMic.owner()===null")
+ assert page.locator('#micSystemResult').inner_text()=='aramayı aç'
+ assert page.evaluate("callDemo===null")
+ page.locator('#micEngine').select_option('local')
+ assert page.locator('#micLocalResult').inner_text()=='aramayı aç'
  page.locator('#micSource').select_option('mic')
+ page.locator('#micProfile').select_option('whisper')
+ page.locator('#micCalibrate').click()
+ page.wait_for_function("micDiagnostic?.phase==='ambient'")
+ page.evaluate("()=>{const session=testEvents.capture.session;for(let i=0;i<10;i++)testEvents.emitNative('voiceLevel',{session,inputDb:-75,outputDb:-75})}")
+ page.wait_for_function("micDiagnostic?.phase==='speech'")
+ page.evaluate("()=>{const session=testEvents.capture.session;for(let i=0;i<12;i++)testEvents.emitNative('voiceLevel',{session,inputDb:-52,outputDb:-30})}")
+ page.wait_for_function("!micDiagnostic && data.voiceCalibrations?.mic?.ambientDb===-75")
+ assert 'Fısıltı' in page.locator('#micCalInfo').inner_text()
  page.locator('#testIncoming').click()
  page.wait_for_function("callDemo && callDemo.recognizing && !callDemo.announcing")
  assert page.evaluate("testEvents.capture.source")== 'mic'
+ assert page.evaluate("testEvents.capture.profile")== 'whisper'
+ assert page.evaluate("testEvents.capture.ambientDb")== -75
  # All high-confidence ordinary/cross-scope phrases and weak commands are ignored.
  page.evaluate("()=>{const session=callDemo.speechSession;for(const text of ['mesajı oku','mesajı aç','tamam','anladım','mesajı kapat'])testEvents.emitNative('result',{session,mode:'call',text,confidence:.99});testEvents.emitNative('result',{session,mode:'call',text:'aç',confidence:.60});testEvents.emitNative('result',{session,mode:'message',text:'aç',confidence:1})}")
  assert page.evaluate("callDemo && callDemo.phase==='ringing'")
@@ -110,5 +130,5 @@ with sync_playwright() as pw:
  assert page.evaluate("testEvents.spoken.length")==0
  assert page.evaluate("data.quiet")==True
  assert not errors,errors
- print('V30: profile, notes/memory, thread/draft, recreate, send, voice suspend/resume, hologram demo, mic diagnostic isolation, strict call commands, restored home greeting, jaw motion, warm resume, quiet mode: PASS')
+ print('V30: profile, notes/memory, thread/draft, recreate, send, voice suspend/resume, hologram demo, mic diagnostic isolation, engine comparison, calibration and profile propagation, strict call commands, restored home greeting, jaw motion, warm resume, quiet mode: PASS')
  browser.close()

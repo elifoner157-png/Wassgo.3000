@@ -44,6 +44,16 @@ public final class NovaVoiceGainTest {
         gain.reset();calibrate(gain,4);
         short[] whisper=wave(32);double whisperBefore=rms(whisper);gain.process(whisper,whisper.length);
         check(rms(whisper)>whisperBefore*3.0,"Very weak signal above quiet floor gains more");
-        System.out.println("NovaVoiceGain: 9 synthetic signal checks PASS");
+        NovaVoiceGain normal = new NovaVoiceGain("normal", -70);
+        NovaVoiceGain quietProfile = new NovaVoiceGain("quiet", -70);
+        NovaVoiceGain whisperProfile = new NovaVoiceGain("whisper", -70);
+        short[] n=wave(64), q=n.clone(), w=n.clone();
+        normal.process(n,n.length);quietProfile.process(q,q.length);whisperProfile.process(w,w.length);
+        check(rms(w)>rms(q)&&rms(q)>rms(n),"Profiles produce ordered sensitivity with calibrated floor");
+        check(rms(w)<=rms(wave(64))*24,"Whisper boost bounded");
+        short[] ambient=wave(12), beforeAmbient=ambient.clone();
+        whisperProfile.reset();whisperProfile.process(ambient,ambient.length);
+        check(Arrays.equals(ambient,beforeAmbient),"Calibrated ambient not amplified");
+        System.out.println("NovaVoiceGain: 12 synthetic signal checks PASS");
     }
 }
