@@ -3,7 +3,7 @@ name: WassGo Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/wassgo-v30-modular, feature/wassgo-v30-1-core, feature/wassgo-v30-2-home-greeting, feature/wassgo-v30-3-voice-sync, feature/wassgo-v31-voice-input, feature/wassgo-v31-1-safe-voice, feature/wassgo-v31-2-calibration, feature/wassgo-v31-3-command-engine, feature/wassgo-v31-4-personal-voice-lab, feature/wassgo-v31-5-fixed-enrollment]
+    branches: [main, feature/wassgo-v30-modular, feature/wassgo-v30-1-core, feature/wassgo-v30-2-home-greeting, feature/wassgo-v30-3-voice-sync, feature/wassgo-v31-voice-input, feature/wassgo-v31-1-safe-voice, feature/wassgo-v31-2-calibration, feature/wassgo-v31-3-command-engine, feature/wassgo-v31-4-personal-voice-lab, feature/wassgo-v31-5-fixed-enrollment, feature/wassgo-v31-6-acoustic-separation]
 
 jobs:
   build:
@@ -115,7 +115,7 @@ jobs:
 
 
   browser-regression:
-    if: github.ref == 'refs/heads/feature/wassgo-v30-1-core' || github.ref == 'refs/heads/feature/wassgo-v30-2-home-greeting' || github.ref == 'refs/heads/feature/wassgo-v30-3-voice-sync' || github.ref == 'refs/heads/feature/wassgo-v31-voice-input' || github.ref == 'refs/heads/feature/wassgo-v31-1-safe-voice' || github.ref == 'refs/heads/feature/wassgo-v31-2-calibration' || github.ref == 'refs/heads/feature/wassgo-v31-3-command-engine' || github.ref == 'refs/heads/feature/wassgo-v31-4-personal-voice-lab' || github.ref == 'refs/heads/feature/wassgo-v31-5-fixed-enrollment'
+    if: github.ref == 'refs/heads/feature/wassgo-v30-1-core' || github.ref == 'refs/heads/feature/wassgo-v30-2-home-greeting' || github.ref == 'refs/heads/feature/wassgo-v30-3-voice-sync' || github.ref == 'refs/heads/feature/wassgo-v31-voice-input' || github.ref == 'refs/heads/feature/wassgo-v31-1-safe-voice' || github.ref == 'refs/heads/feature/wassgo-v31-2-calibration' || github.ref == 'refs/heads/feature/wassgo-v31-3-command-engine' || github.ref == 'refs/heads/feature/wassgo-v31-4-personal-voice-lab' || github.ref == 'refs/heads/feature/wassgo-v31-5-fixed-enrollment' || github.ref == 'refs/heads/feature/wassgo-v31-6-acoustic-separation'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

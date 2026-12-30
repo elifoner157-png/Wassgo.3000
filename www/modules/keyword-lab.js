@@ -5,12 +5,22 @@ const keywordLabPlugin=cap?.Plugins?.NovaKeywordLab;
 let keywordLab=null,keywordLabSerial=0;
 const keywordLabels={ac:'Aç',kapat:'Kapat',oku:'Oku',other:'Diğer ses'};
 function keywordLabMarkup(){
- return '<section id="keywordLabSection"><h2>Nova · Kişisel ses testi</h2><p class="muted">Sessiz, çevrimdışı deney. Her dokunuş 2,4 saniyelik bir örnek alır. “Aç” ve farklı sözleri üçer örnekle öğret; sonra test et. Hiçbir arama veya mesaj işlemi yapılmaz. Örnekler yalnızca bu oturumda bellekte kalır.</p><div class="row"><button id="keywordStart" class="gold">Ses testini başlat</button><button id="keywordStop" disabled>Bitir ve sil</button></div><p id="keywordStatus" role="status">Test hazır.</p><label>Ham mikrofon seviyesi</label><meter id="keywordLevel" min="-96" max="0" value="-96" style="width:100%"></meter><p id="keywordDb" class="muted">—</p><div id="keywordTraining" hidden><p>Her örnek için düğmeye bir kez bas. “Şimdi söyle” yazınca tek kelimeyi söyle; sonucu bekle. Kısık sesle veya fısıltıyla da deneyebilirsin.</p><div class="row"><button id="keywordAc">Aç öğret (0/3)</button><button id="keywordOther">Diğer ses öğret (0/3)</button></div><div class="row"><button id="keywordKapat">Kapat öğret (0/3)</button><button id="keywordOku">Oku öğret (0/3)</button></div><p id="keywordSampleInfo" role="status">Henüz örnek yok.</p><progress id="keywordProgress" max="120" value="0" style="width:100%" hidden></progress><button id="keywordSingle" class="wide" disabled>Tek örnekle tanımayı dene</button><button id="keywordTest" class="gold wide" disabled>Kesintisiz tanımayı dene</button><p id="keywordResult" role="status">—</p><p id="keywordStats" class="muted">—</p></div></section>';
+ return '<section id="keywordLabSection"><h2>Nova · Kişisel ses testi</h2><p class="muted">Sessiz, çevrimdışı deney. Her dokunuş 2,4 saniyelik bir örnek alır. “Aç” ve farklı sözleri üçer örnekle öğret; sonra test et. Hiçbir arama veya mesaj işlemi yapılmaz. Örnekler yalnızca bu oturumda bellekte kalır.</p><div class="row"><button id="keywordStart" class="gold">Ses testini başlat</button><button id="keywordStop" disabled>Bitir ve sil</button></div><p id="keywordStatus" role="status">Test hazır.</p><label>Ham mikrofon seviyesi</label><meter id="keywordLevel" min="-96" max="0" value="-96" style="width:100%"></meter><p id="keywordDb" class="muted">—</p><div id="keywordTraining" hidden><p>Her örnek için düğmeye bir kez bas. “Şimdi söyle” yazınca tek kelimeyi söyle; sonucu bekle. Kısık sesle veya fısıltıyla da deneyebilirsin.</p><div class="row"><button id="keywordAc">Aç öğret (0/3)</button><button id="keywordOther">Diğer ses öğret (0/3)</button></div><div class="row"><button id="keywordKapat">Kapat öğret (0/3)</button><button id="keywordOku">Oku öğret (0/3)</button></div><p id="keywordSampleInfo" role="status">Henüz örnek yok.</p><progress id="keywordProgress" max="120" value="0" style="width:100%" hidden></progress><button id="keywordSingle" class="wide" disabled>Tek örnekle tanımayı dene</button><button id="keywordTest" class="gold wide" disabled>Kesintisiz tanımayı dene</button><button id="keywordPause" class="wide" hidden>Dinlemeyi durdur (örnekleri koru)</button><p id="keywordQuality" class="muted"></p><p id="keywordResult" role="status">—</p><p id="keywordReason" class="muted"></p><p id="keywordScores" class="muted"></p><p id="keywordStats" class="muted">—</p></div></section>';
 }
 function keywordSampleInfo(ev,ok){
  const reasons={silence:'Ses çok zayıf veya boş örnek.',noise:'Konuşma ile ortam sesi ayırt edilemedi.',short:'Söz çok kısa veya tek bir gürültü algılandı.',clipped:'Sinyal bozulacak kadar yüksek.',model:'Örnek özellikleri yeterli değil.',incomplete:'Örnek tamamlanmadı.'};
  const levels=Number.isFinite(ev.peakDb)&&Number.isFinite(ev.noiseDb)?' · Tepe '+ev.peakDb.toFixed(1)+' dBFS · Ortam '+ev.noiseDb.toFixed(1)+' dBFS':'';
  $('keywordSampleInfo').textContent=(ok?'Örnek kabul edildi.':(reasons[ev.reason]||'Örnek kullanılamadı.'))+levels;
+}
+function keywordDecision(ev){
+ const reasons={untrained:'Önce komut öğretilmeli.',short:'Ses örneği sınıflandırma için çok kısa.',no_candidate:'Öğretilen bir komutla karşılaştırılamadı.',weak_support:'İki öğretim örneğiyle yeterince eşleşmedi.',negative_closer:'Diğer ses örneği daha yakın.',negative_overlap:'Komut ile diğer ses arasında yeterli ayrım yok.',command_overlap:'İki farklı komut birbirine çok yakın.',sample_invalid:'Örnek kalitesi yetersiz.'};
+ const candidate=keywordLabels[ev.candidate];
+ $('keywordReason').textContent=ev.label?'İki öğretim örneğiyle eşleşti, diğer seslerden ayrıldı.':(candidate?'En yakın komut: '+candidate+'. ':'')+(reasons[ev.decisionReason]||'Eşleşme doğrulanamadı.');
+ const cells=[];
+ for(const label of ['ac','kapat','oku','other']){const v=ev.scores?.[label];if(Number.isFinite(v)&&v>=0)cells.push(keywordLabels[label]+': '+v.toFixed(2));}
+ $('keywordScores').textContent=cells.length?'Karşılaştırma (düşük daha yakın): '+cells.join(' · '):'';
+ const support=Number.isFinite(ev.secondExample)&&ev.secondExample>=0?' · İkinci örnek '+ev.secondExample.toFixed(2):'';
+ $('keywordStats').textContent=Number.isFinite(ev.distance)&&ev.distance>=0?'Komut uzaklığı '+ev.distance.toFixed(2)+' · kabul sınırı '+Number(ev.limit).toFixed(2)+support+' (güven yüzdesi değildir)':'Yetersiz ses örneği.';
 }
 function keywordStatus(t){if($('keywordStatus'))$('keywordStatus').textContent=t}
 function syncKeywordLab(){
@@ -23,6 +33,7 @@ function syncKeywordLab(){
   b.textContent=keywordLabels[label]+' öğret ('+(e?.counts[label]||0)+'/3)';
   b.disabled=!e?.calibrated||!!e?.changing||e?.target!=='idle'||(e?.counts[label]||0)>=3;
  }
+ if($('keywordPause')){$('keywordPause').hidden=e?.target!=='test';$('keywordPause').disabled=!!e?.changing;}
  for(const id of ['keywordTest','keywordSingle'])if($(id))$(id).disabled=!e?.ready||!!e?.changing||e?.target!=='idle';
 }
 function stopKeywordLab(message='Test bitti. Ses örnekleri silindi.'){
@@ -35,6 +46,7 @@ function stopKeywordLab(message='Test bitti. Ses örnekleri silindi.'){
  if($('keywordSampleInfo'))$('keywordSampleInfo').textContent='Henüz örnek yok.';
  if($('keywordResult'))$('keywordResult').textContent='—';
  if($('keywordStats'))$('keywordStats').textContent='—';
+ for(const id of ['keywordReason','keywordScores','keywordQuality'])if($(id))$(id).textContent='';
 }
 async function startKeywordLab(){
  if(keywordLab||state.page!=='calls'||!isForeground())return;
@@ -63,6 +75,7 @@ async function startKeywordLab(){
     clearTimeout(e.sampleTimer);e.counts[ev.label]=Math.max(0,Math.min(3,Number(ev.count)||0));e.ready=ev.ready===true;e.target='idle';
     $('keywordProgress').hidden=true;
     keywordSampleInfo(ev,ev.accepted===true);
+    if(ev.trainingSeparation){const results=Object.entries(ev.trainingSeparation).filter(([k,v])=>Object.hasOwn(keywordLabels,k)&&Number.isInteger(v)).map(([k,v])=>keywordLabels[k]+': '+v+'/3');$('keywordQuality').textContent=results.length?'Öğretim ayrımı: '+results.join(' · ')+' (gerçek test başarısı değildir).':'';}
     if(ev.accepted!==true)keywordStatus('Örnek alınamadı. Aynı düğmeye yeniden basabilirsin.');
     else if(e.counts[ev.label]===3)keywordStatus(keywordLabels[ev.label]+' öğretildi. '+(e.ready?'Tanımayı deneyebilirsin.':'Diğer sesleri de öğret.'));
     else keywordStatus(keywordLabels[ev.label]+' · '+e.counts[ev.label]+'/3. Bir sonraki örnek için aynı düğmeye bas.');
@@ -70,7 +83,7 @@ async function startKeywordLab(){
    }else if((ev.type==='prediction'&&e.target==='test')||(ev.type==='singlePrediction'&&e.target==='test_once')){
     if(ev.type==='singlePrediction'){clearTimeout(e.sampleTimer);e.target='idle';$('keywordProgress').hidden=true;keywordSampleInfo(ev,!ev.reason);keywordStatus('Tek örnek testi tamamlandı.');syncKeywordLab();}
     $('keywordResult').textContent=Object.hasOwn(keywordLabels,ev.label)&&ev.label!=='other'?'Algılandı: '+keywordLabels[ev.label]:'Tanınmadı / bilinmeyen ses';
-    $('keywordStats').textContent=Number.isFinite(ev.distance)&&ev.distance>=0?'Akustik uzaklık: '+ev.distance.toFixed(2)+' · kabul sınırı '+Number(ev.limit).toFixed(2)+' (güven yüzdesi değildir)':'Yetersiz ses örneği.';
+    keywordDecision(ev);
    }else if(ev.type==='failure'||ev.type==='finished')stopKeywordLab(ev.type==='failure'?'Mikrofon bağlantısı kesildi.':'Dört dakikalık test tamamlandı. Örnekler silindi.');
   });
   if(!active()){await h.remove();return}e.listener=h;
@@ -92,8 +105,12 @@ async function keywordTarget(target){
  }catch(err){if(keywordLab===e)stopKeywordLab('Ses testi kesildi.')}
  finally{if(keywordLab===e){e.changing=false;syncKeywordLab()}}
 }
+async function pauseKeywordTest(){
+ const e=keywordLab;if(!e||e.changing||e.target!=='test')return;e.changing=true;syncKeywordLab();
+ try{await keywordLabPlugin.setTarget({session:e.id,target:'idle'});if(keywordLab===e){e.target='idle';keywordStatus('Test durdu. Öğretilen örnekler korunuyor.')}}catch{if(keywordLab===e)stopKeywordLab('Ses testi kesildi.')}finally{if(keywordLab===e){e.changing=false;syncKeywordLab()}}
+}
 function bindKeywordLab(){
  action('keywordStart',startKeywordLab);action('keywordStop',()=>stopKeywordLab());
  for(const [label,id] of Object.entries({ac:'keywordAc',kapat:'keywordKapat',oku:'keywordOku',other:'keywordOther'}))action(id,()=>keywordTarget(label));
- action('keywordSingle',()=>keywordTarget('test_once'));action('keywordTest',()=>keywordTarget('test'));syncKeywordLab();
+ action('keywordPause',pauseKeywordTest);action('keywordSingle',()=>keywordTarget('test_once'));action('keywordTest',()=>keywordTarget('test'));syncKeywordLab();
 }

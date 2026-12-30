@@ -15,6 +15,7 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -45,7 +46,7 @@ public final class NovaKeywordLab extends Plugin {
         if(id==null||id!=session||!foreground||value==null||!Arrays.asList("ac","kapat","oku","other","test","test_once","idle").contains(value)){
             call.reject("Geçersiz test oturumu.");return;
         }
-        if(!"idle".equals(target)){call.reject("Önce mevcut örneğin tamamlanmasını bekle.");return;}
+        if(!"idle".equals(target)&&!("test".equals(target)&&"idle".equals(value))){call.reject("Önce mevcut örneğin tamamlanmasını bekle.");return;}
         target=value;targetRevision.incrementAndGet();call.resolve();
     }
     @PluginMethod public synchronized void stop(PluginCall call){
@@ -53,6 +54,13 @@ public final class NovaKeywordLab extends Plugin {
     }
     private void event(int token,int id,String type,JSObject data){
         main.post(()->{if(current(token)){data.put("session",id);data.put("type",type);notifyListeners("labEvent",data);}});
+    }
+    private void putPrediction(JSObject e,NovaKeywordModel.Prediction p){
+        e.put("label",p.label);e.put("candidate",p.candidate);e.put("decisionReason",p.reason);
+        e.put("distance",p.distance);e.put("limit",p.limit);e.put("secondExample",p.secondExample);
+        e.put("negativeDistance",p.negativeDistance);e.put("otherCommandDistance",p.otherCommandDistance);
+        JSObject scores=new JSObject();for(Map.Entry<String,Double> item:p.scores.entrySet())scores.put(item.getKey(),item.getValue());
+        e.put("scores",scores);
     }
     private void capture(PluginCall call,int id,int token){
         AudioRecord rec=null;boolean started=false;
@@ -92,7 +100,7 @@ public final class NovaKeywordLab extends Plugin {
                     if(utterance!=null)try{
                         NovaKeywordModel.Prediction p=model.predict(utterance);
                         if(current(token)&&rev==targetRevision.get()){
-                            JSObject e=new JSObject();e.put("label",p.label);e.put("distance",p.distance);e.put("limit",p.limit);event(token,id,"prediction",e);
+                            JSObject e=new JSObject();putPrediction(e,p);event(token,id,"prediction",e);
                         }
                     }finally{Arrays.fill(utterance,(short)0);}
                     continue;
@@ -112,12 +120,17 @@ public final class NovaKeywordLab extends Plugin {
                     if(single){
                         if(sample.usable()){
                             NovaKeywordModel.Prediction p=model.predict(sample.samples);
-                            e.put("label",p.label);e.put("distance",p.distance);e.put("limit",p.limit);
-                        }else{e.put("label","");e.put("distance",-1);e.put("limit",-1);}
+                            putPrediction(e,p);
+                        }else{e.put("label","");e.put("distance",-1);e.put("limit",-1);e.put("decisionReason","sample_invalid");}
                     }else{
                         boolean added=sample.usable()&&model.enroll(label,sample.samples);
                         if(sample.usable()&&!added)e.put("reason","model");
                         e.put("label",label);e.put("count",model.count(label));e.put("accepted",added);e.put("ready",model.ready());
+                        if(added&&model.count(label)==NovaKeywordModel.EXAMPLES&&model.ready()){
+                            JSObject quality=new JSObject();
+                            for(Map.Entry<String,Integer> item:model.trainingSeparation().entrySet())quality.put(item.getKey(),item.getValue());
+                            e.put("trainingSeparation",quality);
+                        }
                     }
                     // Each tap accepts exactly one sample (or explicit failure).
                     synchronized(this){
