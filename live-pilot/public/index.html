@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nova · Ses pilotu</title>
+<style>
+*{box-sizing:border-box}body{background:#091218;color:#e7f5fa;font:16px system-ui;margin:0;padding:24px}main{max-width:540px;margin:auto}h1{font-size:26px}p{line-height:1.55;color:#b8cbd2}section{border:1px solid #304650;border-radius:20px;padding:18px;margin:16px 0;background:#102029}button,input{font:inherit;border-radius:12px;padding:13px}input[type=password]{width:100%;background:#061017;color:white;border:1px solid #49636b;margin:9px 0}button{background:#b1e7ee;border:0;color:#07242b;font-weight:650;width:100%;margin:5px 0}button:disabled{opacity:.4}pre{white-space:pre-wrap;overflow-wrap:anywhere;min-height:30px;font:inherit}label{display:block;margin:12px 0;line-height:1.5}small{color:#b8cbd2}
+</style><main><h1>Nova · Canlı ses testi</h1><p>GPT-Live-1.2 · WassGo'dan bağımsız deneme. Arama veya mesaj işlemi yapılmaz.</p>
+<section><strong id="status" role="status">Bağlantı kontrol ediliyor.</strong><p id="clock">En fazla 120 saniye</p>
+<label for="token">Tek kullanımlık test erişim kodu</label><input id="token" type="password" autocomplete="off" maxlength="128">
+<label><input id="consent" type="checkbox"> Test sırasında mikrofon sesimin (ortam sesleri dahil) OpenAI API'ye gönderilmesini kabul ediyorum. Yakındaki diğer kişilerin izni olmadan kayıt başlatmayacağım.</label>
+<button id="start" disabled>Testi başlat</button><button id="stop" disabled>Bitir</button><small>Otomatik yeniden başlatma yok. Bu ekran ses veya metni kaydetmez; API sağlayıcısının veri işleme koşulları ayrıca geçerlidir.</small></section>
+<section><strong>Modelin duyduğu</strong><pre id="heard">—</pre><strong>Modelin yanıtı</strong><pre id="reply">—</pre></section>
+<p>Önce sessiz kal, sonra doğal kısık sesinle “Aç”, “Kapat”, “Tamam” de. Sonra fısıltıyla tekrarla. Ortam gürültüsü ve yanlış yanıtları karşılaştır.</p>
+</main><script type="module" src="/app.js"></script></html>
