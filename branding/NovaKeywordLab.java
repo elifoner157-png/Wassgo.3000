@@ -42,9 +42,10 @@ public final class NovaKeywordLab extends Plugin {
     }
     @PluginMethod public synchronized void setTarget(PluginCall call){
         Integer id=call.getInt("session");String value=call.getString("target");
-        if(id==null||id!=session||!foreground||value==null||!Arrays.asList("ac","kapat","oku","other","test","idle").contains(value)){
+        if(id==null||id!=session||!foreground||value==null||!Arrays.asList("ac","kapat","oku","other","test","test_once","idle").contains(value)){
             call.reject("Geçersiz test oturumu.");return;
         }
+        if(!"idle".equals(target)){call.reject("Önce mevcut örneğin tamamlanmasını bekle.");return;}
         target=value;targetRevision.incrementAndGet();call.resolve();
     }
     @PluginMethod public synchronized void stop(PluginCall call){
@@ -56,6 +57,7 @@ public final class NovaKeywordLab extends Plugin {
     private void capture(PluginCall call,int id,int token){
         AudioRecord rec=null;boolean started=false;
         NovaKeywordModel model=new NovaKeywordModel();
+        NovaKeywordSample fixed=new NovaKeywordSample();
         short[] frame=new short[NovaKeywordSegmenter.FRAME];
         try{
             int min=AudioRecord.getMinBufferSize(16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
@@ -75,33 +77,63 @@ public final class NovaKeywordLab extends Plugin {
                 }
                 if(!current(token))break;
                 int rev=targetRevision.get();String label=target;
-                if(rev!=seen){seen=rev;segmenter.resetUtterance();}
+                if(rev!=seen){
+                    seen=rev;segmenter.resetUtterance();fixed.reset();
+                    if(!"idle".equals(label)&&!"test".equals(label)){
+                        JSObject e=new JSObject();e.put("label",label);e.put("frames",NovaKeywordSample.FRAMES);event(token,id,"recording",e);
+                    }
+                }
                 short[] utterance=segmenter.accept(frame);
                 if(!calibrated&&segmenter.calibrated()){calibrated=true;event(token,id,"ready",new JSObject());}
                 if(++ticks%10==0){JSObject e=new JSObject();e.put("level",segmenter.level());e.put("noise",segmenter.noise());e.put("threshold",segmenter.threshold());event(token,id,"level",e);}
-                if(utterance==null)continue;
-                try{
-                    if(!current(token)||rev!=targetRevision.get()||"idle".equals(label))continue;
-                    if("test".equals(label)){
+                // Continuous test keeps automatic segmentation; training and
+                // the optional single test use a full 2.4-second fixed capture.
+                if("test".equals(label)){
+                    if(utterance!=null)try{
                         NovaKeywordModel.Prediction p=model.predict(utterance);
-                        if(!current(token)||rev!=targetRevision.get())continue;
-                        JSObject e=new JSObject();e.put("label",p.label);e.put("distance",p.distance);e.put("limit",p.limit);event(token,id,"prediction",e);
-                    }else{
-                        boolean added=model.enroll(label,utterance);
-                        if(!current(token)||rev!=targetRevision.get())continue;
-                        JSObject e=new JSObject();e.put("label",label);e.put("count",model.count(label));e.put("accepted",added);e.put("ready",model.ready());event(token,id,"enrolled",e);
-                        if(model.count(label)>=NovaKeywordModel.EXAMPLES){
-                            synchronized(this){if(current(token)&&rev==targetRevision.get()){target="idle";targetRevision.incrementAndGet();}}
+                        if(current(token)&&rev==targetRevision.get()){
+                            JSObject e=new JSObject();e.put("label",p.label);e.put("distance",p.distance);e.put("limit",p.limit);event(token,id,"prediction",e);
                         }
+                    }finally{Arrays.fill(utterance,(short)0);}
+                    continue;
+                }
+                if(utterance!=null)Arrays.fill(utterance,(short)0);
+                if("idle".equals(label)||!calibrated||!current(token)||rev!=targetRevision.get())continue;
+                boolean complete=fixed.accept(frame);
+                if(fixed.progress()%10==0&&!complete){
+                    JSObject e=new JSObject();e.put("label",label);e.put("progress",fixed.progress());e.put("total",NovaKeywordSample.FRAMES);event(token,id,"progress",e);
+                }
+                if(!complete)continue;
+                NovaKeywordSample.Result sample=fixed.finish(segmenter.noise());
+                try{
+                    if(!current(token)||rev!=targetRevision.get())continue;
+                    JSObject e=new JSObject();e.put("peakDb",sample.peakDb);e.put("noiseDb",sample.noiseDb);e.put("reason",sample.reason);
+                    boolean single="test_once".equals(label);
+                    if(single){
+                        if(sample.usable()){
+                            NovaKeywordModel.Prediction p=model.predict(sample.samples);
+                            e.put("label",p.label);e.put("distance",p.distance);e.put("limit",p.limit);
+                        }else{e.put("label","");e.put("distance",-1);e.put("limit",-1);}
+                    }else{
+                        boolean added=sample.usable()&&model.enroll(label,sample.samples);
+                        if(sample.usable()&&!added)e.put("reason","model");
+                        e.put("label",label);e.put("count",model.count(label));e.put("accepted",added);e.put("ready",model.ready());
                     }
-                }finally{Arrays.fill(utterance,(short)0);}
+                    // Each tap accepts exactly one sample (or explicit failure).
+                    synchronized(this){
+                        if(!current(token)||rev!=targetRevision.get())continue;
+                        target="idle";targetRevision.incrementAndGet();
+                    }
+                    event(token,id,single?"singlePrediction":"enrolled",e);
+                }finally{if(sample.samples!=null)Arrays.fill(sample.samples,(short)0);fixed.reset();}
+
             }
             if(current(token))event(token,id,"finished",new JSObject());
         }catch(Exception | LinkageError e){
             if(!started)call.reject("Ses laboratuvarı mikrofonu açılamadı.");
             else if(current(token))event(token,id,"failure",new JSObject());
         }finally{
-            model.clear();Arrays.fill(frame,(short)0);
+            model.clear();fixed.reset();Arrays.fill(frame,(short)0);
             synchronized(this){
                 if(rec!=null){try{rec.stop();}catch(Exception ignored){}try{rec.release();}catch(Exception ignored){}}
                 if(recorder==rec)recorder=null;

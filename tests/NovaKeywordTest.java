@@ -33,6 +33,23 @@ public final class NovaKeywordTest {
         check(result!=null&&result.length>=6000,"weak utterance segmented");
         for(int i=0;i<70;i++)check(s.accept(quiet)==null,"silence not utterance");
         s.resetUtterance();for(int i=0;i<200;i++)check(s.accept(weak)==null,"sustained signal not forced into command");
+        // Fixed capture completes on silence and on a signal far below an
+        // ordinary VAD threshold. Validation, not start gating, explains failure.
+        NovaKeywordSample f=new NovaKeywordSample();
+        for(int i=0;i<NovaKeywordSample.FRAMES;i++)check(f.accept(quiet)==(i==NovaKeywordSample.FRAMES-1),"fixed silence duration");
+        check(f.finish(-90).reason.equals("silence"),"silence explanation");f.reset();
+        short[] low=wave(0,6400,24,500);
+        for(int i=0;i<NovaKeywordSample.FRAMES;i++){
+            short[] block=new short[320];
+            if(i>=25&&i<45)System.arraycopy(low,(i-25)*320,block,0,320);
+            check(f.accept(block)==(i==NovaKeywordSample.FRAMES-1),"fixed weak duration");
+        }
+        NovaKeywordSample.Result captured=f.finish(-85);
+        check(captured.usable()&&captured.peakDb<-60,"fixed weak sample accepted");
+        f.reset();
+        for(int i=0;i<NovaKeywordSample.FRAMES;i++)f.accept(weak);
+        check(f.finish(-85).reason.equals("noise"),"steady signal rejected");
+        f.reset();check(f.finish(-85).reason.equals("incomplete"),"partial sample rejected");
         System.out.println("Personal keyword model and weak-signal segmenter synthetic tests PASS");
     }
 }

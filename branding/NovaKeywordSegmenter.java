@@ -15,7 +15,7 @@ public final class NovaKeywordSegmenter {
     public boolean calibrated(){return calibration>=initial.length;}
     public double level(){return level;}
     public double noise(){return noise;}
-    public double threshold(){return Math.min(-18,Math.max(-84,noise+5));}
+    public double threshold(){return Math.min(-18,Math.max(-87,noise+3));}
     public void resetUtterance(){capturing=false;blocked=false;hot=quiet=length=lastVoice=voiced=preCount=preNext=0;}
     public short[] accept(short[] frame){
         if(frame.length!=FRAME)throw new IllegalArgumentException("frame");
@@ -42,7 +42,7 @@ public final class NovaKeywordSegmenter {
         if(quiet<15&&length<utterance.length)return null;
         int end=Math.min(length,lastVoice+FRAME*2);
         // Long uninterrupted noise/voice is ambiguous; refuse forced classification.
-        short[] result=voiced>=5&&end>=1600&&length<utterance.length?Arrays.copyOf(utterance,end):null;
+        short[] result=voiced>=4&&end>=1600&&length<utterance.length?Arrays.copyOf(utterance,end):null;
         boolean overlong=length>=utterance.length;resetUtterance();blocked=overlong;return result;
     }
 }
