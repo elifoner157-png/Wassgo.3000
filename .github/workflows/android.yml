@@ -3,7 +3,7 @@ name: WassGo Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/wassgo-v30-modular, feature/wassgo-v30-1-core, feature/wassgo-v30-2-home-greeting, feature/wassgo-v30-3-voice-sync, feature/wassgo-v31-voice-input, feature/wassgo-v31-1-safe-voice, feature/wassgo-v31-2-calibration, feature/wassgo-v31-3-command-engine, feature/wassgo-v31-4-personal-voice-lab, feature/wassgo-v31-5-fixed-enrollment, feature/wassgo-v31-6-acoustic-separation, feature/wassgo-v31-7-whisper-lab, feature/wassgo-v31-8-hybrid-voice]
+    branches: [main, feature/wassgo-v30-modular, feature/wassgo-v30-1-core, feature/wassgo-v30-2-home-greeting, feature/wassgo-v30-3-voice-sync, feature/wassgo-v31-voice-input, feature/wassgo-v31-1-safe-voice, feature/wassgo-v31-2-calibration, feature/wassgo-v31-3-command-engine, feature/wassgo-v31-4-personal-voice-lab, feature/wassgo-v31-5-fixed-enrollment, feature/wassgo-v31-6-acoustic-separation, feature/wassgo-v31-7-whisper-lab, feature/wassgo-v31-8-hybrid-voice, feature/wassgo-v31-9-whisper-base]
 
 jobs:
   build:
@@ -84,7 +84,7 @@ jobs:
           mkdir -p android/app/src/main/assets
           mv "$RUNNER_TEMP/nova-model/vosk-model-small-tr-0.3" android/app/src/main/assets/nova-tr-0.3
 
-      - name: Bundle pinned Whisper Tiny model and Android runtime
+      - name: Bundle pinned Whisper Base model and Android runtime
         run: bash branding/bundle_whisper.sh
 
       - name: Check Whisper Turkish offline model (synthetic speech smoke)
@@ -93,7 +93,7 @@ jobs:
           sudo apt-get install -y -qq espeak-ng
           python3 -m venv "$RUNNER_TEMP/whisper-smoke"
           "$RUNNER_TEMP/whisper-smoke/bin/pip" install 'sherpa-onnx==1.12.26' 'numpy==2.2.6'
-          "$RUNNER_TEMP/whisper-smoke/bin/python" tests/whisper-smoke.py android/app/src/main/assets/nova-whisper-tiny
+          "$RUNNER_TEMP/whisper-smoke/bin/python" tests/whisper-smoke.py android/app/src/main/assets/nova-whisper-base
 
       - name: Build APK
         run: |
@@ -132,7 +132,7 @@ jobs:
 
 
   browser-regression:
-    if: github.ref == 'refs/heads/feature/wassgo-v30-1-core' || github.ref == 'refs/heads/feature/wassgo-v30-2-home-greeting' || github.ref == 'refs/heads/feature/wassgo-v30-3-voice-sync' || github.ref == 'refs/heads/feature/wassgo-v31-voice-input' || github.ref == 'refs/heads/feature/wassgo-v31-1-safe-voice' || github.ref == 'refs/heads/feature/wassgo-v31-2-calibration' || github.ref == 'refs/heads/feature/wassgo-v31-3-command-engine' || github.ref == 'refs/heads/feature/wassgo-v31-4-personal-voice-lab' || github.ref == 'refs/heads/feature/wassgo-v31-5-fixed-enrollment' || github.ref == 'refs/heads/feature/wassgo-v31-6-acoustic-separation' || github.ref == 'refs/heads/feature/wassgo-v31-7-whisper-lab' || github.ref == 'refs/heads/feature/wassgo-v31-8-hybrid-voice'
+    if: github.ref == 'refs/heads/feature/wassgo-v30-1-core' || github.ref == 'refs/heads/feature/wassgo-v30-2-home-greeting' || github.ref == 'refs/heads/feature/wassgo-v30-3-voice-sync' || github.ref == 'refs/heads/feature/wassgo-v31-voice-input' || github.ref == 'refs/heads/feature/wassgo-v31-1-safe-voice' || github.ref == 'refs/heads/feature/wassgo-v31-2-calibration' || github.ref == 'refs/heads/feature/wassgo-v31-3-command-engine' || github.ref == 'refs/heads/feature/wassgo-v31-4-personal-voice-lab' || github.ref == 'refs/heads/feature/wassgo-v31-5-fixed-enrollment' || github.ref == 'refs/heads/feature/wassgo-v31-6-acoustic-separation' || github.ref == 'refs/heads/feature/wassgo-v31-7-whisper-lab' || github.ref == 'refs/heads/feature/wassgo-v31-8-hybrid-voice' || github.ref == 'refs/heads/feature/wassgo-v31-9-whisper-base'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

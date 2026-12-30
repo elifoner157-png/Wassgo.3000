@@ -3,15 +3,15 @@
 const whisperPlugin=cap?.Plugins?.NovaWhisperLab;
 let whisperLab=null,whisperSerial=0;
 function whisperLabMarkup(){
- return '<section id="whisperSection"><h2>Nova · Yapay zekâ ses testi</h2><p class="muted">Whisper Tiny Türkçe · çevrimdışı deney. Öğretme gerekmez. Söylediğin metni gösterir, arama veya mesaj işlemi yapmaz.</p><div class="row"><button id="whisperStart" class="gold">Modeli ve mikrofonu başlat</button><button id="whisperStop" disabled>Bitir</button></div><p id="whisperStatus" role="status">Test hazır.</p><label for="whisperGain">Ses işleme</label><select id="whisperGain"><option value="boost">Kısık ses desteği</option><option value="raw">Ham ses (karşılaştırma)</option></select><label for="whisperMeter">Mikrofon seviyesi</label><meter id="whisperMeter" min="-96" max="0" value="-96" style="width:100%"></meter><p id="whisperDb" class="muted">—</p><button id="whisperOnce" class="gold wide" disabled>Tek örnekle dene</button><button id="whisperContinuous" class="wide" disabled>Kesintisiz dene</button><button id="whisperPause" class="wide" hidden>Dinlemeyi duraklat</button><p><strong>Tanınan söz:</strong> <span id="whisperText">—</span></p><p id="whisperDecision" role="status">—</p><p id="whisperStats" class="muted">—</p><div class="separator"></div><h3>Çevrimiçi karşılaştırma (deney)</h3><p class="muted">Yalnızca aşağıdaki düğme ile 2,4 saniyelik ses örneği Firebase üzerinden OpenAI’ye gönderilir. İnternet, yetkili test hesabı ve bulut kurulumu gerekir. Ücretli olabilir. Gerçek işlem yapılmaz.</p><label for="whisperScope">Komut bağlamı</label><select id="whisperScope"><option value="call">Gelen arama</option><option value="message">Gelen mesaj</option></select><button id="whisperCloud" class="wide" disabled>Bulutla karşılaştır (ses gönder)</button><p><strong>Bulut sonucu:</strong> <span id="whisperCloudText">—</span></p><p id="whisperCloudIntent" role="status">—</p></section>';
+ return '<section id="whisperSection"><h2>Nova · Yapay zekâ ses testi</h2><p class="muted">Whisper Base Türkçe · çevrimdışı deney. Öğretme gerekmez. Söylediğin metni gösterir, arama veya mesaj işlemi yapmaz.</p><div class="row"><button id="whisperStart" class="gold">Modeli ve mikrofonu başlat</button><button id="whisperStop" disabled>Bitir</button></div><p id="whisperStatus" role="status">Test hazır.</p><label for="whisperGain">Ses işleme</label><select id="whisperGain"><option value="boost">Kısık ses desteği</option><option value="raw">Ham ses (karşılaştırma)</option></select><label for="whisperMeter">Mikrofon seviyesi</label><meter id="whisperMeter" min="-96" max="0" value="-96" style="width:100%"></meter><p id="whisperDb" class="muted">—</p><button id="whisperOnce" class="gold wide" disabled>Tek örnekle dene</button><button id="whisperWhole" class="wide" disabled>Tam örnekle dene (kısık ses)</button><button id="whisperContinuous" class="wide" disabled>Kesintisiz dene</button><button id="whisperPause" class="wide" hidden>Dinlemeyi duraklat</button><p><strong>Tanınan söz:</strong> <span id="whisperText">—</span></p><p id="whisperDecision" role="status">—</p><p id="whisperStats" class="muted">—</p><div class="separator"></div><h3>Çevrimiçi karşılaştırma (şimdilik kapalı)</h3><p class="muted">Bu ücretsiz denemede bulut bağlantısı kapalı. Ses örnekleri cihazdan gönderilmez.</p><label for="whisperScope">Komut bağlamı</label><select id="whisperScope"><option value="call">Gelen arama</option><option value="message">Gelen mesaj</option></select><button id="whisperCloud" class="wide" disabled>Bulut testi kapalı</button><p><strong>Bulut sonucu:</strong> <span id="whisperCloudText">—</span></p><p id="whisperCloudIntent" role="status">—</p></section>';
 }
 function whisperStatus(t){if($('whisperStatus'))$('whisperStatus').textContent=t}
 function syncWhisperLab(){
  const e=whisperLab;
  if($('whisperStart'))$('whisperStart').disabled=!!e;
  if($('whisperStop'))$('whisperStop').disabled=!e;
- for(const id of ['whisperGain','whisperOnce','whisperContinuous','whisperScope','whisperCloud'])if($(id))$(id).disabled=!e?.ready||e.mode!=='idle'||e.busy||e.changing;
- if($('whisperCloud')&&!state.user)$('whisperCloud').disabled=true;
+ for(const id of ['whisperGain','whisperOnce','whisperWhole','whisperContinuous','whisperScope'])if($(id))$(id).disabled=!e?.ready||e.mode!=='idle'||e.busy||e.changing;
+ if($('whisperCloud'))$('whisperCloud').disabled=true;
  if($('whisperPause')){$('whisperPause').hidden=e?.mode!=='continuous';$('whisperPause').disabled=!!e?.changing}
 }
 function stopWhisperLab(message='Test durdu. Ses ve metin temizlendi.'){
@@ -48,7 +48,7 @@ function showWhisperResult(ev){
  $('whisperText').textContent=text||'Tanınmadı';
  const command=WassGoCommandKit.callDecision(text)||WassGoCommandKit.messageIntent(text);
  const reason={silence:'Boş veya çok zayıf örnek.',noise:'Ses ortamdan ayrılamadı.',short:'Örnek çok kısa.',clipped:'Ses bozulacak kadar yüksek.',weak:'Ses sinyali çok zayıf.',no_text:'Model metin üretemedi.',incomplete:'Örnek tamamlanmadı.'};
- $('whisperDecision').textContent=text?(command?'Komut eşleşti (yalnızca test).':'Metin tanındı, bir komutla eşleşmedi.'):(reason[ev.reason]||'Tanınmadı.');
+ $('whisperDecision').textContent=text?(ev.uncertain?'Zayıf/karışık örnek: sonuç yalnızca metin deneyi, güvenli komut değil.':command?'Komut eşleşti (yalnızca test).':'Metin tanındı, bir komutla eşleşmedi.'):(reason[ev.reason]||'Tanınmadı.');
  $('whisperStats').textContent=(Number.isFinite(ev.latencyMs)?'Model süresi '+(ev.latencyMs/1000).toFixed(2)+' sn':'')+(Number.isFinite(ev.gain)?' · Ses kazancı '+ev.gain.toFixed(1)+'×':'')+(Number.isFinite(ev.inputDb)?' · Giriş '+ev.inputDb.toFixed(1)+' dBFS':'');
 }
 async function startWhisperLab(){
@@ -66,11 +66,11 @@ async function startWhisperLab(){
    if(!active()||ev.session!==e.id)return;
    if(ev.type==='ready'){e.ready=true;whisperStatus('Hazır. Tek örnekle dene düğmesine bas.');syncWhisperLab();}
    else if(ev.type==='level'&&Number.isFinite(ev.level)&&Number.isFinite(ev.noise)){$('whisperMeter').value=ev.level;$('whisperDb').textContent='Ses '+ev.level.toFixed(1)+' dBFS · Ortam '+ev.noise.toFixed(1)+' dBFS';}
-   else if(ev.type==='recording'&&['once','cloudOnce'].includes(e.mode))whisperStatus('Şimdi söyle · 2,4 saniye');
+   else if(ev.type==='recording'&&['once','wholeOnce','cloudOnce'].includes(e.mode))whisperStatus('Şimdi söyle · 2,4 saniye');
    else if(ev.type==='processing'&&e.mode!=='idle'){e.busy=true;whisperStatus('Yapay zekâ sesi çözümlüyor…');syncWhisperLab();}
-   else if((ev.type==='onceResult'&&['once','cloudOnce'].includes(e.mode))||(ev.type==='result'&&e.mode==='continuous')){
+   else if((ev.type==='onceResult'&&['once','wholeOnce','cloudOnce'].includes(e.mode))||(ev.type==='result'&&e.mode==='continuous')){
     clearTimeout(e.sampleTimer);if(e.mode==='cloudOnce'){showWhisperResult(ev);e.busy=true;syncWhisperLab();void finishCloudComparison(e,ev);return}e.busy=false;if(ev.type==='onceResult')e.mode='idle';showWhisperResult(ev);whisperStatus(e.mode==='continuous'?'Dinleniyor.':'Test tamamlandı.');syncWhisperLab();
-   }else if(ev.type==='decodeError'){clearTimeout(e.sampleTimer);e.busy=false;if(['once','cloudOnce'].includes(e.mode))e.mode='idle';whisperStatus('Model sonuç üretemedi.');syncWhisperLab();}
+   }else if(ev.type==='decodeError'){clearTimeout(e.sampleTimer);e.busy=false;if(['once','wholeOnce','cloudOnce'].includes(e.mode))e.mode='idle';whisperStatus('Model sonuç üretemedi.');syncWhisperLab();}
    else if(ev.type==='failure'||ev.type==='finished')stopWhisperLab(ev.type==='failure'?'Mikrofon bağlantısı kesildi.':'Dört dakikalık test tamamlandı.');
   });
   if(!active()){await h.remove();return}e.listener=h;
@@ -83,20 +83,15 @@ async function startWhisperLab(){
 async function whisperMode(mode){
  const e=whisperLab;if(!e?.ready||e.changing||!isForeground()||!WassGoMic.owns(e.lease))return;
  if(mode==='idle'?e.mode!=='continuous':(e.mode!=='idle'||e.busy))return;
- if(mode==='cloudOnce'){
-  if(!state.user||!auth?.getIdToken)return;
-  if(!confirm('Bu tek ses örneği (2,4 saniye) Firebase üzerinden OpenAI’ye gönderilecek. İnternet ve ücretli API kullanılabilir. Onaylıyor musun?'))return;
-  e.cloudUid=state.user.uid;e.cloudScope=$('whisperScope').value;
-  $('whisperCloudText').textContent='Örnek hazırlanıyor…';$('whisperCloudIntent').textContent='—';
- }
+ if(mode==='cloudOnce')return; // Offline-only trial. V31.8 keeps the cloud activation implementation.
  e.changing=true;e.mode=mode;e.busy=false;syncWhisperLab();
  try{
-  whisperStatus(['once','cloudOnce'].includes(mode)?'Örnek hazırlanıyor…':mode==='continuous'?'Kesintisiz dinliyor.':'Dinleme duraklatıldı.');
+  whisperStatus(['once','wholeOnce','cloudOnce'].includes(mode)?'Örnek hazırlanıyor…':mode==='continuous'?'Kesintisiz dinliyor.':'Dinleme duraklatıldı.');
   await whisperPlugin.mode({session:e.id,mode,boost:$('whisperGain').value!=='raw'});
-  if(whisperLab===e&&['once','cloudOnce'].includes(e.mode))e.sampleTimer=setTimeout(()=>{if(whisperLab===e&&['once','cloudOnce'].includes(e.mode))stopWhisperLab('Model zamanında cevap veremedi.')},45000);
+  if(whisperLab===e&&['once','wholeOnce','cloudOnce'].includes(e.mode))e.sampleTimer=setTimeout(()=>{if(whisperLab===e&&['once','wholeOnce','cloudOnce'].includes(e.mode))stopWhisperLab('Model zamanında cevap veremedi.')},45000);
  }catch{if(whisperLab===e)stopWhisperLab('Ses testi kesildi.')}
  finally{if(whisperLab===e){e.changing=false;syncWhisperLab()}}
 }
 function bindWhisperLab(){
- action('whisperStart',startWhisperLab);action('whisperStop',()=>stopWhisperLab());action('whisperOnce',()=>whisperMode('once'));action('whisperCloud',()=>whisperMode('cloudOnce'));action('whisperContinuous',()=>whisperMode('continuous'));action('whisperPause',()=>whisperMode('idle'));syncWhisperLab();
+ action('whisperStart',startWhisperLab);action('whisperStop',()=>stopWhisperLab());action('whisperOnce',()=>whisperMode('once'));action('whisperWhole',()=>whisperMode('wholeOnce'));action('whisperCloud',()=>whisperMode('cloudOnce'));action('whisperContinuous',()=>whisperMode('continuous'));action('whisperPause',()=>whisperMode('idle'));syncWhisperLab();
 }

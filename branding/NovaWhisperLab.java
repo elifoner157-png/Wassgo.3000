@@ -52,7 +52,7 @@ public final class NovaWhisperLab extends Plugin {
     }
     @PluginMethod public synchronized void mode(PluginCall call){
         Integer id=call.getInt("session");String value=call.getString("mode");
-        if(id==null||id!=session||!foreground||!ready||value==null||!Arrays.asList("once","cloudOnce","continuous","idle").contains(value)){
+        if(id==null||id!=session||!foreground||!ready||value==null||!Arrays.asList("once","wholeOnce","continuous","idle").contains(value)){
             call.reject("Geçersiz test oturumu.");return;
         }
         if(!"idle".equals(mode)&&!("continuous".equals(mode)&&"idle".equals(value))){call.reject("Önce mevcut testi bitir.");return;}
@@ -65,12 +65,12 @@ public final class NovaWhisperLab extends Plugin {
         main.post(()->{if(current(token)){e.put("session",id);e.put("type",type);notifyListeners("whisperEvent",e);}});
     }
     private OfflineRecognizer createModel(){
-        String root="nova-whisper-tiny/";
+        String root="nova-whisper-base/";
         OfflineWhisperModelConfig whisper=new OfflineWhisperModelConfig();
-        whisper.setEncoder(root+"tiny-encoder.int8.onnx");whisper.setDecoder(root+"tiny-decoder.int8.onnx");
+        whisper.setEncoder(root+"base-encoder.int8.onnx");whisper.setDecoder(root+"base-decoder.int8.onnx");
         whisper.setLanguage("tr");whisper.setTask("transcribe");
         OfflineModelConfig model=new OfflineModelConfig();
-        model.setWhisper(whisper);model.setTokens(root+"tiny-tokens.txt");model.setNumThreads(2);model.setDebug(false);model.setProvider("cpu");
+        model.setWhisper(whisper);model.setTokens(root+"base-tokens.txt");model.setNumThreads(2);model.setDebug(false);model.setProvider("cpu");
         OfflineRecognizerConfig config=new OfflineRecognizerConfig();config.setModelConfig(model);
         return new OfflineRecognizer(getContext().getAssets(),config);
     }
@@ -86,7 +86,7 @@ public final class NovaWhisperLab extends Plugin {
         for(short x:pcm)b.putShort(x);
         try{return Base64.encodeToString(b.array(),Base64.NO_WRAP);}finally{Arrays.fill(b.array(),(byte)0);}
     }
-    private void queueDecode(OfflineRecognizer recognizer,short[] pcm,AtomicBoolean busy,int id,int token,int rev,boolean single,boolean enhance,double peakDb,double noiseDb,short[] cloudPcm){
+    private void queueDecode(OfflineRecognizer recognizer,short[] pcm,AtomicBoolean busy,int id,int token,int rev,boolean single,boolean enhance,double peakDb,double noiseDb,short[] cloudPcm,boolean uncertain){
         if(!busy.compareAndSet(false,true)){Arrays.fill(pcm,(short)0);if(cloudPcm!=null)Arrays.fill(cloudPcm,(short)0);return;}
         event(token,id,"processing",new JSObject());
         decoder.execute(()->{
@@ -94,7 +94,7 @@ public final class NovaWhisperLab extends Plugin {
             try{
                 if(!current(token)||rev!=revisions.get())return;
                 input=NovaWhisperInput.prepare(pcm,enhance);
-                JSObject e=new JSObject();e.put("peakDb",peakDb);e.put("noiseDb",noiseDb);
+                JSObject e=new JSObject();e.put("peakDb",peakDb);e.put("noiseDb",noiseDb);e.put("uncertain",uncertain);
                 if(input==null){e.put("text","");e.put("reason","weak");}
                 else{
                     long start=SystemClock.elapsedRealtime();
@@ -134,23 +134,28 @@ public final class NovaWhisperLab extends Plugin {
                 int pos=0;while(pos<frame.length&&current(token)){int n=rec.read(frame,pos,frame.length-pos);if(n<0)throw new IllegalStateException("read");if(n>0)pos+=n;}
                 if(!current(token))break;
                 int rev=revisions.get();String selected=mode;boolean enhance=boost;
-                if(rev!=seen){seen=rev;segmenter.resetUtterance();fixed.reset();submitted=false;if("once".equals(selected)||"cloudOnce".equals(selected))event(token,id,"recording",new JSObject());}
+                if(rev!=seen){seen=rev;segmenter.resetUtterance();fixed.reset();submitted=false;if("once".equals(selected)||"cloudOnce".equals(selected)||"wholeOnce".equals(selected))event(token,id,"recording",new JSObject());}
                 short[] utterance=segmenter.accept(frame);
                 if(!ready&&segmenter.calibrated()){ready=true;event(token,id,"ready",new JSObject());}
                 if(++ticks%10==0){JSObject e=new JSObject();e.put("level",segmenter.level());e.put("noise",segmenter.noise());event(token,id,"level",e);}
                 if("continuous".equals(selected)&&utterance!=null){
-                    if(!busy.get()&&current(token)&&rev==revisions.get())queueDecode(recognizer,utterance,busy,id,token,rev,false,enhance,-1,segmenter.noise(),null);
+                    if(!busy.get()&&current(token)&&rev==revisions.get())queueDecode(recognizer,utterance,busy,id,token,rev,false,enhance,-1,segmenter.noise(),null,false);
                     else Arrays.fill(utterance,(short)0);
                     continue;
                 }
                 if(utterance!=null)Arrays.fill(utterance,(short)0);
-                if((!"once".equals(selected)&&!"cloudOnce".equals(selected))||submitted||!current(token)||rev!=revisions.get())continue;
+                if((!"once".equals(selected)&&!"cloudOnce".equals(selected)&&!"wholeOnce".equals(selected))||submitted||!current(token)||rev!=revisions.get())continue;
                 if(!fixed.accept(frame))continue;
                 submitted=true;NovaKeywordSample.Result sample=fixed.finish(segmenter.noise());
-                short[] cloudPcm="cloudOnce".equals(selected)&&!"silence".equals(sample.reason)&&!"clipped".equals(sample.reason)?fixed.fullSample():null;fixed.reset();
-                if(sample.usable()){
-                    if(busy.get()){if(cloudPcm!=null)Arrays.fill(cloudPcm,(short)0);Arrays.fill(sample.samples,(short)0);completeOnce(token,rev);event(token,id,"decodeError",new JSObject());}
-                    else queueDecode(recognizer,sample.samples,busy,id,token,rev,true,enhance,sample.peakDb,sample.noiseDb,cloudPcm);
+                boolean whole="wholeOnce".equals(selected);
+                boolean qualityOk=!"silence".equals(sample.reason)&&!"clipped".equals(sample.reason)&&!"incomplete".equals(sample.reason);
+                short[] cloudPcm="cloudOnce".equals(selected)&&qualityOk?fixed.fullSample():null;
+                short[] localPcm=whole&&qualityOk?fixed.fullSample():sample.samples;
+                if(localPcm!=sample.samples&&sample.samples!=null)Arrays.fill(sample.samples,(short)0);
+                fixed.reset();
+                if(localPcm!=null){
+                    if(busy.get()){if(cloudPcm!=null)Arrays.fill(cloudPcm,(short)0);Arrays.fill(localPcm,(short)0);completeOnce(token,rev);event(token,id,"decodeError",new JSObject());}
+                    else queueDecode(recognizer,localPcm,busy,id,token,rev,true,enhance,sample.peakDb,sample.noiseDb,cloudPcm,whole&&!sample.usable());
                 }else{
                     completeOnce(token,rev);JSObject e=new JSObject();e.put("text","");e.put("reason",sample.reason);e.put("peakDb",sample.peakDb);e.put("noiseDb",sample.noiseDb);if(cloudPcm!=null){e.put("wav",wavBase64(cloudPcm));Arrays.fill(cloudPcm,(short)0);}event(token,id,"onceResult",e);
                 }

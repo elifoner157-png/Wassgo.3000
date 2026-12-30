@@ -1,0 +1,9 @@
+# WassGo V31.9 — Free offline Whisper Base experiment
+
+Replaces Tiny with multilingual quantized Whisper Base in the existing independent voice diagnostic, avoiding bundling both models and approximately 100 MB of extra model data. Model assets are pinned to revision 6f206f1026e02af895e960246e640e1330c80b66 and SHA-256 checked. The two ONNX weights total about 160 MB; actual signed APK and RAM use must be measured. The model is general speech recognition, not trained specifically on Turkish whisper or dysarthric speech. Prior model and cloud implementation remain available in the earlier Git branches; cloud upload is disabled in this build, both UI and native mode guard. No paid API, no audio upload. All tests are diagnostic only, with no actual command invocation.
+
+The existing single trimmed sample and continuous modes are retained. **Tam örnekle dene (kısık ses)** records the full 2.4 s sample and runs it locally with selected processing, avoiding trimming weak consonants. The full-sample mode still rejects silence and clipped samples, but lets uncertain/noisy/short samples reach the diagnostic recognizer even when normal sample validation rejects them, marking their text as unsafe for command execution. This is not effective noise cancellation. Raw vs boost remains selectable. Continuous segmentation is intentionally unchanged until the Base single clip experiment is evaluated. Continuous recognition may still miss weak commands.
+
+CI exercises actual model inference on synthetic Turkish speech and attenuated copies, not natural whispers. Results are not proof of real-world recognition or accessibility. Model selected for size vs capability balance, not guaranteed improvement.
+
+Package name com.wassgo.mobile, signing workflow and Nova artwork unchanged. Source version 31.9 / versionCode 43. Server configuration from V31.8 retained but not enabled automatically. No Firebase or OpenAI deployment performed.
