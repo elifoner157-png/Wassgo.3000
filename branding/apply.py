@@ -75,8 +75,8 @@ for path in root.glob('values*/styles.xml'):
     if changed: tree.write(path,encoding='unicode')
 gradle=Path('android/app/build.gradle')
 s=gradle.read_text()
-s=re.sub(r'(?m)^(\s*versionCode\s+)1\b',r'\g<1>43',s)
-s=re.sub(r'(?m)^(\s*versionName\s+)"1\.0"',r'\g<1>"31.9"',s)
+s=re.sub(r'(?m)^(\s*versionCode\s+)1\b',r'\g<1>44',s)
+s=re.sub(r'(?m)^(\s*versionName\s+)"1\.0"',r'\g<1>"32.0"',s)
 gradle.write_text(s)
 
 # Explicit Android package visibility for voice engines and microphone recognition.
@@ -139,7 +139,7 @@ if 'registerPlugin(NovaKeywordLab.class)' not in code:
     activity.write_text(code)
 
 # Experimental independent offline Whisper lab, official sherpa-onnx AAR.
-for name in ('NovaWhisperLab.java','NovaWhisperInput.java'):
+for name in ('NovaWhisperLab.java','NovaWhisperInput.java','NovaQuietAudio.java'):
     (activity.parent/name).write_text(Path('branding',name).read_text())
 code=activity.read_text()
 if 'registerPlugin(NovaWhisperLab.class)' not in code:

@@ -3,7 +3,7 @@ name: WassGo Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/wassgo-v30-modular, feature/wassgo-v30-1-core, feature/wassgo-v30-2-home-greeting, feature/wassgo-v30-3-voice-sync, feature/wassgo-v31-voice-input, feature/wassgo-v31-1-safe-voice, feature/wassgo-v31-2-calibration, feature/wassgo-v31-3-command-engine, feature/wassgo-v31-4-personal-voice-lab, feature/wassgo-v31-5-fixed-enrollment, feature/wassgo-v31-6-acoustic-separation, feature/wassgo-v31-7-whisper-lab, feature/wassgo-v31-8-hybrid-voice, feature/wassgo-v31-9-whisper-base]
+    branches: [main, feature/wassgo-v30-modular, feature/wassgo-v30-1-core, feature/wassgo-v30-2-home-greeting, feature/wassgo-v30-3-voice-sync, feature/wassgo-v31-voice-input, feature/wassgo-v31-1-safe-voice, feature/wassgo-v31-2-calibration, feature/wassgo-v31-3-command-engine, feature/wassgo-v31-4-personal-voice-lab, feature/wassgo-v31-5-fixed-enrollment, feature/wassgo-v31-6-acoustic-separation, feature/wassgo-v31-7-whisper-lab, feature/wassgo-v31-8-hybrid-voice, feature/wassgo-v31-9-whisper-base, feature/wassgo-v32-noise-compare]
 
 jobs:
   build:
@@ -42,8 +42,9 @@ jobs:
       - name: Check Whisper audio processing
         run: |
           mkdir -p "$RUNNER_TEMP/wassgo-whisper-tests"
-          javac -d "$RUNNER_TEMP/wassgo-whisper-tests" branding/NovaWhisperInput.java tests/NovaWhisperInputTest.java
+          javac -d "$RUNNER_TEMP/wassgo-whisper-tests" branding/NovaWhisperInput.java branding/NovaQuietAudio.java tests/NovaWhisperInputTest.java tests/NovaQuietAudioTest.java
           java -cp "$RUNNER_TEMP/wassgo-whisper-tests" com.wassgo.mobile.NovaWhisperInputTest
+          java -cp "$RUNNER_TEMP/wassgo-whisper-tests" com.wassgo.mobile.NovaQuietAudioTest
 
       - name: Install Android SDK
         run: |
@@ -132,7 +133,7 @@ jobs:
 
 
   browser-regression:
-    if: github.ref == 'refs/heads/feature/wassgo-v30-1-core' || github.ref == 'refs/heads/feature/wassgo-v30-2-home-greeting' || github.ref == 'refs/heads/feature/wassgo-v30-3-voice-sync' || github.ref == 'refs/heads/feature/wassgo-v31-voice-input' || github.ref == 'refs/heads/feature/wassgo-v31-1-safe-voice' || github.ref == 'refs/heads/feature/wassgo-v31-2-calibration' || github.ref == 'refs/heads/feature/wassgo-v31-3-command-engine' || github.ref == 'refs/heads/feature/wassgo-v31-4-personal-voice-lab' || github.ref == 'refs/heads/feature/wassgo-v31-5-fixed-enrollment' || github.ref == 'refs/heads/feature/wassgo-v31-6-acoustic-separation' || github.ref == 'refs/heads/feature/wassgo-v31-7-whisper-lab' || github.ref == 'refs/heads/feature/wassgo-v31-8-hybrid-voice' || github.ref == 'refs/heads/feature/wassgo-v31-9-whisper-base'
+    if: github.ref == 'refs/heads/feature/wassgo-v30-1-core' || github.ref == 'refs/heads/feature/wassgo-v30-2-home-greeting' || github.ref == 'refs/heads/feature/wassgo-v30-3-voice-sync' || github.ref == 'refs/heads/feature/wassgo-v31-voice-input' || github.ref == 'refs/heads/feature/wassgo-v31-1-safe-voice' || github.ref == 'refs/heads/feature/wassgo-v31-2-calibration' || github.ref == 'refs/heads/feature/wassgo-v31-3-command-engine' || github.ref == 'refs/heads/feature/wassgo-v31-4-personal-voice-lab' || github.ref == 'refs/heads/feature/wassgo-v31-5-fixed-enrollment' || github.ref == 'refs/heads/feature/wassgo-v31-6-acoustic-separation' || github.ref == 'refs/heads/feature/wassgo-v31-7-whisper-lab' || github.ref == 'refs/heads/feature/wassgo-v31-8-hybrid-voice' || github.ref == 'refs/heads/feature/wassgo-v31-9-whisper-base' || github.ref == 'refs/heads/feature/wassgo-v32-noise-compare'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

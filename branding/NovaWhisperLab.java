@@ -52,7 +52,7 @@ public final class NovaWhisperLab extends Plugin {
     }
     @PluginMethod public synchronized void mode(PluginCall call){
         Integer id=call.getInt("session");String value=call.getString("mode");
-        if(id==null||id!=session||!foreground||!ready||value==null||!Arrays.asList("once","wholeOnce","continuous","idle").contains(value)){
+        if(id==null||id!=session||!foreground||!ready||value==null||!Arrays.asList("once","wholeOnce","compareOnce","continuous","idle").contains(value)){
             call.reject("Geçersiz test oturumu.");return;
         }
         if(!"idle".equals(mode)&&!("continuous".equals(mode)&&"idle".equals(value))){call.reject("Önce mevcut testi bitir.");return;}
@@ -111,11 +111,42 @@ public final class NovaWhisperLab extends Plugin {
             }
         });
     }
+    private String transcribe(OfflineRecognizer recognizer,NovaWhisperInput.Prepared input){
+        if(input==null)return "";
+        OfflineStream stream=recognizer.createStream();
+        try{stream.acceptWaveform(input.samples,16000);recognizer.decode(stream);
+            String t=recognizer.getResult(stream).getText().trim();return t.length()>500?t.substring(0,500):t;
+        }finally{stream.release();}
+    }
+    private void queueCompare(OfflineRecognizer recognizer,short[] pcm,NovaQuietAudio.Profile profile,AtomicBoolean busy,int id,int token,int rev,boolean uncertain){
+        if(!busy.compareAndSet(false,true)){Arrays.fill(pcm,(short)0);completeOnce(token,rev);event(token,id,"decodeError",new JSObject());return;}
+        event(token,id,"processing",new JSObject());
+        decoder.execute(()->{
+            NovaWhisperInput.Prepared baseline=null;NovaQuietAudio.Result improved=null;
+            try{
+                if(!current(token)||rev!=revisions.get())return;
+                baseline=NovaWhisperInput.prepare(pcm,true);long start=SystemClock.elapsedRealtime();
+                String before=transcribe(recognizer,baseline);long beforeMs=SystemClock.elapsedRealtime()-start;
+                if(!current(token)||rev!=revisions.get())return;
+                improved=NovaQuietAudio.prepare(pcm,profile);start=SystemClock.elapsedRealtime();
+                String after=transcribe(recognizer,improved.input);long afterMs=SystemClock.elapsedRealtime()-start;
+                if(current(token)&&rev==revisions.get()){
+                    JSObject e=new JSObject();e.put("baselineText",before);e.put("baselineLatencyMs",beforeMs);
+                    e.put("text",after);e.put("latencyMs",afterMs);e.put("snrDb",improved.snrDb);
+                    e.put("uncertain",uncertain||improved.snrDb<3);
+                    if(improved.input!=null){e.put("gain",improved.input.gain);e.put("inputDb",improved.input.inputDb);}
+                    completeOnce(token,rev);event(token,id,"onceResult",e);
+                }
+            }catch(Exception | LinkageError ex){if(current(token)&&rev==revisions.get()){completeOnce(token,rev);event(token,id,"decodeError",new JSObject());}}
+            finally{if(baseline!=null)Arrays.fill(baseline.samples,0);if(improved!=null&&improved.input!=null)Arrays.fill(improved.input.samples,0);Arrays.fill(pcm,(short)0);busy.set(false);}
+        });
+    }
     private void capture(PluginCall call,int id,int token){
         AudioRecord rec=null;OfflineRecognizer recognizer=null;boolean started=false;
         final AtomicBoolean busy=new AtomicBoolean(false);
         NovaKeywordSample fixed=new NovaKeywordSample();
         short[] frame=new short[NovaKeywordSegmenter.FRAME];
+        short[] ambient=new short[16000];int ambientPos=0;NovaQuietAudio.Profile profile=null;
         try{
             // Serialize model initialization/release with all inference.
             recognizer=decoder.submit(()->current(token)?createModel():null).get();
@@ -134,9 +165,10 @@ public final class NovaWhisperLab extends Plugin {
                 int pos=0;while(pos<frame.length&&current(token)){int n=rec.read(frame,pos,frame.length-pos);if(n<0)throw new IllegalStateException("read");if(n>0)pos+=n;}
                 if(!current(token))break;
                 int rev=revisions.get();String selected=mode;boolean enhance=boost;
-                if(rev!=seen){seen=rev;segmenter.resetUtterance();fixed.reset();submitted=false;if("once".equals(selected)||"cloudOnce".equals(selected)||"wholeOnce".equals(selected))event(token,id,"recording",new JSObject());}
+                if(rev!=seen){seen=rev;segmenter.resetUtterance();fixed.reset();submitted=false;if("once".equals(selected)||"cloudOnce".equals(selected)||"wholeOnce".equals(selected)||"compareOnce".equals(selected))event(token,id,"recording",new JSObject());}
+                if(ambientPos+frame.length<=ambient.length){System.arraycopy(frame,0,ambient,ambientPos,frame.length);ambientPos+=frame.length;}
                 short[] utterance=segmenter.accept(frame);
-                if(!ready&&segmenter.calibrated()){ready=true;event(token,id,"ready",new JSObject());}
+                if(!ready&&segmenter.calibrated()&&ambientPos==ambient.length){profile=NovaQuietAudio.calibrate(ambient);Arrays.fill(ambient,(short)0);ready=true;event(token,id,"ready",new JSObject());}
                 if(++ticks%10==0){JSObject e=new JSObject();e.put("level",segmenter.level());e.put("noise",segmenter.noise());event(token,id,"level",e);}
                 if("continuous".equals(selected)&&utterance!=null){
                     if(!busy.get()&&current(token)&&rev==revisions.get())queueDecode(recognizer,utterance,busy,id,token,rev,false,enhance,-1,segmenter.noise(),null,false);
@@ -144,10 +176,10 @@ public final class NovaWhisperLab extends Plugin {
                     continue;
                 }
                 if(utterance!=null)Arrays.fill(utterance,(short)0);
-                if((!"once".equals(selected)&&!"cloudOnce".equals(selected)&&!"wholeOnce".equals(selected))||submitted||!current(token)||rev!=revisions.get())continue;
+                if((!"once".equals(selected)&&!"cloudOnce".equals(selected)&&!"wholeOnce".equals(selected)&&!"compareOnce".equals(selected))||submitted||!current(token)||rev!=revisions.get())continue;
                 if(!fixed.accept(frame))continue;
                 submitted=true;NovaKeywordSample.Result sample=fixed.finish(segmenter.noise());
-                boolean whole="wholeOnce".equals(selected);
+                boolean compare="compareOnce".equals(selected);boolean whole="wholeOnce".equals(selected)||compare;
                 boolean qualityOk=!"silence".equals(sample.reason)&&!"clipped".equals(sample.reason)&&!"incomplete".equals(sample.reason);
                 short[] cloudPcm="cloudOnce".equals(selected)&&qualityOk?fixed.fullSample():null;
                 short[] localPcm=whole&&qualityOk?fixed.fullSample():sample.samples;
@@ -155,6 +187,7 @@ public final class NovaWhisperLab extends Plugin {
                 fixed.reset();
                 if(localPcm!=null){
                     if(busy.get()){if(cloudPcm!=null)Arrays.fill(cloudPcm,(short)0);Arrays.fill(localPcm,(short)0);completeOnce(token,rev);event(token,id,"decodeError",new JSObject());}
+                    else if(compare)queueCompare(recognizer,localPcm,profile,busy,id,token,rev,!sample.usable());
                     else queueDecode(recognizer,localPcm,busy,id,token,rev,true,enhance,sample.peakDb,sample.noiseDb,cloudPcm,whole&&!sample.usable());
                 }else{
                     completeOnce(token,rev);JSObject e=new JSObject();e.put("text","");e.put("reason",sample.reason);e.put("peakDb",sample.peakDb);e.put("noiseDb",sample.noiseDb);if(cloudPcm!=null){e.put("wav",wavBase64(cloudPcm));Arrays.fill(cloudPcm,(short)0);}event(token,id,"onceResult",e);
@@ -165,7 +198,7 @@ public final class NovaWhisperLab extends Plugin {
             if(!started)call.reject("Whisper modeli veya mikrofon açılamadı.");
             else if(current(token))event(token,id,"failure",new JSObject());
         }finally{
-            Arrays.fill(frame,(short)0);fixed.reset();
+            Arrays.fill(frame,(short)0);Arrays.fill(ambient,(short)0);fixed.reset();
             synchronized(this){if(rec!=null){try{rec.stop();}catch(Exception ignored){}try{rec.release();}catch(Exception ignored){}}if(recorder==rec)recorder=null;if(generations.get()==token){session=-1;ready=false;mode="idle";}}
             if(recognizer!=null){final OfflineRecognizer old=recognizer;decoder.execute(()->{try{old.release();}catch(Exception ignored){}});}
         }
