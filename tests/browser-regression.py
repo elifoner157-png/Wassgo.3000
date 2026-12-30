@@ -5,9 +5,10 @@ from playwright.sync_api import sync_playwright
 URL=os.environ.get("WASSGO_TEST_URL","http://127.0.0.1:8765/v30/www/")
 MOCK="""(() => {
  const uid='localtest01',other='localtest02'; const listeners={}; let ids=0;
- window.testEvents={sent:[],app:null,voice:0,stops:0,spoken:[]};
+ window.testEvents={sent:[],app:null,voice:0,stops:0,spoken:[],cloud:0};
+ const originalFetch=window.fetch.bind(window);window.fetch=async(url,opts)=>{if(url==='https://europe-west3-wassgo-3000.cloudfunctions.net/novaVoiceCompare'){testEvents.cloud++;return {ok:true,json:async()=>({result:{text:'aramaya aç'}})}}return originalFetch(url,opts)};
  const messages=[{id:'m1',data:{senderId:other,text:'Deneme mesajı',createdAt:1700000000000}}];
- const auth={addListener:async()=>({remove:async()=>{}}),getCurrentUser:async()=>({user:{uid,phoneNumber:'+900000000000'}}),signOut:async()=>{}};
+ const auth={addListener:async()=>({remove:async()=>{}}),getCurrentUser:async()=>({user:{uid,phoneNumber:'+900000000000'}}),signOut:async()=>{},getIdToken:async()=>({token:'mock-firebase-token'})};
  const db={addCollectionSnapshotListener:async(o,fn)=>{let id=String(++ids);listeners[id]=fn;queueMicrotask(()=>fn({snapshots:o.reference==='chats'?[{id:[uid,other].sort().join(':'),data:{members:[uid,other]}}]:messages}));return {callbackId:id}},removeSnapshotListener:async({callbackId})=>{delete listeners[callbackId]},getCollection:async()=>({snapshots:messages}),addDocument:async(o)=>{testEvents.sent.push(o)},setDocument:async()=>{}};
  let pendingSpeech=null; testEvents.resolveSystem=text=>{const resolve=pendingSpeech;pendingSpeech=null;resolve?.({matches:[text]})}; const speech={available:async()=>({available:true}),checkPermissions:async()=>({speechRecognition:'granted'}),requestPermissions:async()=>({speechRecognition:'granted'}),start:()=>{testEvents.voice++;return new Promise(resolve=>{pendingSpeech=resolve})},stop:async()=>{testEvents.stops++;const resolve=pendingSpeech;pendingSpeech=null;resolve?.({matches:[]})}};
  const playbackListeners=new Set();testEvents.emitPlayback=id=>playbackListeners.forEach(fn=>fn({id}));
@@ -69,6 +70,18 @@ with sync_playwright() as pw:
  assert page.locator('#whisperText').inner_text()=='aramayı aç'
  assert 'Komut eşleşti' in page.locator('#whisperDecision').inner_text()
  assert page.evaluate("callDemo===null && testEvents.sent.length===1 && testEvents.voice===2")
+ assert page.evaluate("testEvents.cloud===0")
+ page.once('dialog',lambda d:d.dismiss())
+ page.locator('#whisperCloud').click()
+ assert page.evaluate("testEvents.whisper.mode==='once' && testEvents.cloud===0")
+ page.once('dialog',lambda d:d.accept())
+ page.locator('#whisperCloud').click()
+ page.wait_for_function("testEvents.whisper.mode==='cloudOnce' && !whisperLab.changing")
+ page.evaluate("()=>testEvents.emitWhisper({session:testEvents.whisper.session,type:'onceResult',text:'aramaya aç',wav:'A'.repeat(102460)})")
+ page.wait_for_function("testEvents.cloud===1 && whisperLab.mode==='idle'")
+ assert page.locator('#whisperCloudText').inner_text()=='aramaya aç'
+ assert 'Aramayı kabul et' in page.locator('#whisperCloudIntent').inner_text()
+ assert page.evaluate("callDemo===null && testEvents.sent.length===1")
  page.locator('#whisperContinuous').click()
  page.wait_for_function("testEvents.whisper.mode==='continuous' && !whisperLab.changing")
  page.evaluate("()=>testEvents.emitWhisper({session:testEvents.whisper.session,type:'result',text:'tamam'})")

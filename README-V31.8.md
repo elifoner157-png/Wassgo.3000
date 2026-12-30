@@ -1,0 +1,17 @@
+# WassGo V31.8 — Hybrid voice pilot (not a deployed service)
+
+V31.7 local Whisper remains unchanged as the default test. The new explicitly consented **Bulutla karşılaştır** button sends only one 2.4-second, 16 kHz mono PCM WAV to a Firebase callable function, then OpenAI gpt-transcribe. It displays the original local result alongside the remote result and contextual intent preview. There is no continuous cloud transmission, no automatic fallback upload, no arama/mesaj dispatch. Scope-specific exact phrases (including aramaya aç) are preview only. No claim that natural whispered Turkish will be recognized. True live/realtime conversation is not yet implemented.
+
+The remote service is **not deployed**. It requires an OpenAI API project and paid API access, Firebase Blaze billing, an owner-authorized pilot tester UID, and quota-rule verification. ChatGPT subscription is not API credit. No OpenAI secret belongs in the APK, GitHub, or chat. Cloud provider handling/retention is subject to their applicable policies; this code does not log or persist audio or transcripts. Backgrounding/navigation aborts the client request and clears UI, but cannot retract bytes already transmitted or cancel charges incurred.
+
+## Owner setup (do not deploy until approved and verified)
+1. In the existing Firebase project wassgo-3000, confirm billing and that the current account has deployment permissions. Use Firebase CLI authenticated as owner. Review Firestore rules: all mobile/remote clients must be denied read/write to the reserved `_novaVoiceQuota` collection, including permissive recursive wildcard matches. Do NOT blindly overwrite existing rules. Test with emulator/auth tester.
+2. In OpenAI Platform create a restricted project API key with audio transcription access, configure budget alerts, and enable API billing if desired. Keep secret out of chat and repository.
+3. In this branch's repository root, run `npm --prefix cloud-voice install`. Set secrets using interactive prompts:
+   - `firebase functions:secrets:set NOVA_OPENAI_KEY --project wassgo-3000 --config firebase.nova.json`
+   - `firebase functions:secrets:set NOVA_TEST_UIDS --project wassgo-3000 --config firebase.nova.json` (comma-separated approved UID(s), not telephone numbers).
+4. Deploy ONLY this codebase: `firebase deploy --only functions:nova-voice --project wassgo-3000 --config firebase.nova.json`. Confirm callable function URL matches the fixed client URL. The service has one instance, one request at a time, 50 reserved provider requests per UTC day and 3s global cooldown; budget alerts are not absolute cost caps. Failed authenticated provider requests still consume a reservation. Deploying with existing incompatible rules would undermine the quota; verify first. Add App Check and production abuse protection before expanding beyond allowlisted pilot.
+5. Sign into WassGo using the approved account. Start the existing model; click Bulutla karşılaştır and confirm the single-upload dialog. Compare natural normal and whispered phrases; do not integrate commands until successful real-device accuracy and false-positive testing.
+
+Current source: the official OpenAI transcription guide https://developers.openai.com/api/docs/guides/speech-to-text and Firebase callable/secret docs https://firebase.google.com/docs/functions/callable and https://firebase.google.com/docs/functions/config-env .
+Version 31.8 / versionCode 42. Package identity, signing workflow, Nova assets, existing call/message and user data unchanged.

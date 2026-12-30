@@ -14,6 +14,7 @@ public final class NovaKeywordSample {
         if(size<LENGTH){System.arraycopy(frame,0,pcm,size,FRAME);size+=FRAME;}
         return size==LENGTH;
     }
+    public short[] fullSample(){return size==LENGTH?pcm.clone():null;}
     public int progress(){return size/FRAME;}
     public static final class Result {
         public final short[] samples;public final double peakDb,noiseDb;public final String reason;
