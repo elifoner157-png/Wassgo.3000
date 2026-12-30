@@ -20,13 +20,13 @@ function finishCallDecision(entry,decision){
 function stopCallSpeech(entry){
  entry.recognizing=false;entry.starting=false;WassGoMic.release(entry.micLease);entry.micLease=null;
  const session=entry.speechSession;entry.speechSession=0;
- if(session)queueNovaStop(session);
+ if(session)entry.driver?.stop({session}).catch(()=>{});
  for(const listener of entry.speechListeners||[])listener.remove().catch(()=>{});
  entry.speechListeners=[];
 }
 async function listenForCall(entry){
  if(!callLive(entry)||entry.starting||entry.recognizing||!isForeground())return;
- if(!novaSpeech?.start){error('Sessiz ses motoru bulunamadı.');return;}
+ const driver=createCommandCapture(entry.engine||commandEngine());if(!driver.available){error('Seçilen ses motoru bulunamadı.');return;}entry.engine=driver.engine;entry.driver=driver;
  const lease=WassGoMic.claim("call-demo");if(!lease)return;entry.micLease=lease;const session=++callSpeechId;entry.speechSession=session;entry.starting=true;entry.speechListeners=[];
  const active=()=>callLive(entry)&&entry.speechSession===session&&WassGoMic.owns(lease);
  try{
@@ -35,18 +35,18 @@ async function listenForCall(entry){
   if(!active())return;
   if(perm.speechRecognition!=='granted')throw Error('Mikrofon izni gerekli.');
   if(!isForeground())return;
-  const result=await novaSpeech.addListener('result',event=>{
-   if(!active()||!isForeground()||speaking||entry.announcing||event.session!==session||event.mode!=='call'||!WassGoCommandKit.reliableVoice(event)||!callCommand(event.text))return;
+  const result=await driver.addListener('result',event=>{
+   if(!active()||!isForeground()||speaking||entry.announcing||event.session!==session||event.mode!=='call'||!reliableCommandResult(event,driver.engine)||!callCommand(event.text))return;
    WassGoCommands.dispatch('call-demo',event.text,'voice');
   });
   if(!active()){await result.remove();return;}entry.speechListeners.push(result);
-  const failure=await novaSpeech.addListener('voiceError',event=>{
+  const failure=await driver.addListener('voiceError',event=>{
    if(!active()||event.session!==session)return;
    stopCallSpeech(entry);error('Ses tanıma kesildi. Nova’ya dokunarak tekrar başlatabilirsin.');
   });
   if(!active()){await failure.remove();return;}entry.speechListeners.push(failure);
-  await startNovaCapture({session,armed:!entry.announcing&&!speaking},lease);
-  if(!active()){await queueNovaStop(session);return;}
+  await driver.start({session,mode:'call',armed:!entry.announcing&&!speaking},lease);
+  if(!active()){await driver.stop({session});return;}
   entry.recognizing=true;
  }catch(e){if(active()){stopCallSpeech(entry);error(e?.message||'Ses tanıma başlatılamadı.');}}
  finally{if(active()){entry.starting=false;if(!entry.recognizing&&!isForeground())stopCallSpeech(entry)}}
@@ -88,11 +88,11 @@ async function startTestCall(){
  centerHomeProfile(source,'Zeynep');
  if(centeredProfile?.source===source){const clone=centeredProfile.clone;clone.classList.add('call-ringing');clone.setAttribute('aria-label','Zeynep, test araması. Sesli cevap ver. Dokunarak kabul veya uzun basarak reddet.');bindCallTouch(clone,entry,true);}
  await callPause(460);if(!callLive(entry))return;
- // Start the silent audio stream before the announcement, but discard audio until Nova finishes.
+ // Prepare recognition before announcing; Android starts listening only after TTS finishes.
  await listenForCall(entry);if(!callLive(entry))return;
  if(entry.phase==='ringing'&&!data.quiet)await speakReply((data.name||'Elif')+', Zeynep seni görüntülü arıyor.',voiceEpoch);
  if(!callLive(entry))return;entry.announcing=false;
- if(entry.recognizing)await novaSpeech.setArmed({session:entry.speechSession,armed:true}).catch(()=>{});
+ if(entry.recognizing)await entry.driver.setArmed({session:entry.speechSession,armed:true}).catch(()=>{});
  else if(isForeground()&&!entry.starting)await listenForCall(entry);
 }
 

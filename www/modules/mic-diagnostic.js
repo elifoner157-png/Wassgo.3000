@@ -2,7 +2,7 @@
 // Explicit diagnostic sessions never dispatch commands or persist transcripts.
 let micDiagnostic=null;
 function micDiagnosticMarkup(){
- return '<section><h2>Mikrofon testi</h2><p class="muted">Aynı komutu her iki motorla söyle. Test hiçbir arama veya mesaj işlemi yapmaz. Uygulama sesi veya metni kaydetmez.</p><label for="micEngine">Tanıma motoru (test)</label><select id="micEngine"><option value="local">Yerel Türkçe motor</option><option value="system">Android sistem motoru (Asistan)</option></select><p id="micEngineNote" class="muted"></p><label for="micSource">Arama / mesaj mikrofon kaynağı</label><select id="micSource"><option value="mic">Telefon mikrofonu (hassas)</option><option value="recognition">Ses tanıma mikrofon girişi</option></select><label for="micProfile">Yerel mikrofon hassasiyeti</label><select id="micProfile"><option value="normal">Normal ses</option><option value="quiet">Kısık ses</option><option value="whisper">Fısıltı (deneysel)</option></select><div class="row"><button id="micTestStart" class="gold">Testi başlat</button><button id="micTestStop" disabled>Bitir</button></div><button id="micCalibrate" class="wide">Mikrofonu kalibre et</button><p id="micCalInfo" class="muted"></p><p id="micTestStatus" role="status">Test hazır</p><p><strong>Son tanınan söz:</strong> <span id="micTranscript">—</span></p><p id="micConfidence" class="muted">—</p><p><strong>Yerel:</strong> <span id="micLocalResult">—</span></p><p><strong>Android:</strong> <span id="micSystemResult">—</span></p><div id="micLevels"><label for="micRawMeter">Ham mikrofon seviyesi</label><meter id="micRawMeter" min="-96" max="0" value="-96" style="width:100%"></meter><p id="micRawText">—</p><label for="micBoostMeter">İşlenmiş ses seviyesi</label><meter id="micBoostMeter" min="-96" max="0" value="-96" style="width:100%"></meter><p id="micBoostText">—</p></div></section>';
+ return '<section><h2>Mikrofon testi</h2><p class="muted">Aynı komutu her iki motorla söyle. Test hiçbir arama veya mesaj işlemi yapmaz. Uygulama sesi veya metni kaydetmez.</p><label for="commandEngine">Arama ve mesaj komut motoru</label><select id="commandEngine"><option value="local">Yerel Türkçe (çevrimdışı)</option><option value="system">Android sistem motoru (normal ses için dene)</option></select><p class="muted">Android motoru internet kullanabilir ve dinleme sesi çıkarabilir. Seçim sonraki örnek arama ve mesaj oturumlarına uygulanır.</p><label for="micEngine">Tanıma motoru (test)</label><select id="micEngine"><option value="local">Yerel Türkçe motor</option><option value="system">Android sistem motoru (Asistan)</option></select><p id="micEngineNote" class="muted"></p><label for="micSource">Arama / mesaj mikrofon kaynağı</label><select id="micSource"><option value="mic">Telefon mikrofonu (hassas)</option><option value="recognition">Ses tanıma mikrofon girişi</option></select><label for="micProfile">Yerel mikrofon hassasiyeti</label><select id="micProfile"><option value="normal">Normal ses</option><option value="quiet">Kısık ses</option><option value="whisper">Fısıltı (deneysel)</option></select><div class="row"><button id="micTestStart" class="gold">Testi başlat</button><button id="micTestStop" disabled>Bitir</button></div><button id="micCalibrate" class="wide">Mikrofonu kalibre et</button><p id="micCalInfo" class="muted"></p><p id="micTestStatus" role="status">Test hazır</p><p><strong>Son tanınan söz:</strong> <span id="micTranscript">—</span></p><p id="micConfidence" class="muted">—</p><p><strong>Yerel:</strong> <span id="micLocalResult">—</span></p><p><strong>Android:</strong> <span id="micSystemResult">—</span></p><div id="micLevels"><label for="micRawMeter">Ham mikrofon seviyesi</label><meter id="micRawMeter" min="-96" max="0" value="-96" style="width:100%"></meter><p id="micRawText">—</p><label for="micBoostMeter">İşlenmiş ses seviyesi</label><meter id="micBoostMeter" min="-96" max="0" value="-96" style="width:100%"></meter><p id="micBoostText">—</p></div></section>';
 }
 function micTestStatus(text){if($('micTestStatus'))$('micTestStatus').textContent=text}
 function micProfileLabel(id){return ({normal:'Normal ses',quiet:'Kısık ses',whisper:'Fısıltı'})[id]||'Kısık ses'}
@@ -19,11 +19,12 @@ function syncMicTestUI(){
  if($('micTestStart'))$('micTestStart').disabled=busy;
  if($('micTestStop'))$('micTestStop').disabled=!busy;
  if($('micEngine'))$('micEngine').disabled=busy;
+ if($('commandEngine'))$('commandEngine').disabled=busy;
  if($('micSource'))$('micSource').disabled=busy||system;
  if($('micProfile'))$('micProfile').disabled=busy||system;
  if($('micCalibrate'))$('micCalibrate').disabled=busy||system;
  if($('micLevels'))$('micLevels').hidden=system;
- if($('micEngineNote'))$('micEngineNote').textContent=system?'Android servisinin mikrofon seviyesi/hassasiyeti bu uygulama tarafından ayarlanamaz. Servis internet kullanabilir veya dinleme sesi çıkarabilir.':'Yerel motor telefonda çalışır; seçilen mikrofon profili arama ve mesaj komutlarında da uygulanır.';
+ if($('micEngineNote'))$('micEngineNote').textContent=system?'Android servisinin mikrofon seviyesi/hassasiyeti bu uygulama tarafından ayarlanamaz. Servis internet kullanabilir veya dinleme sesi çıkarabilir.':'Yerel motor telefonda çalışır; mikrofon profili yalnızca yerel tanıma motoruna uygulanır.';
 }
 function stopMicDiagnostic(message='Test durdu.'){
  const entry=micDiagnostic;if(!entry)return;micDiagnostic=null;
@@ -35,9 +36,11 @@ function stopMicDiagnostic(message='Test durdu.'){
 }
 function bindMicDiagnostic(){
  const select=$('micSource');if(!select)return;
+ $('commandEngine').value=commandEngine();
+ $('commandEngine').onchange=()=>{data.voiceCommandEngine=$('commandEngine').value==='system'?'system':'local';save();micTestStatus('Arama ve mesaj motoru kaydedildi.')};
  select.value=data.voiceInputSource==='recognition'?'recognition':'mic';
  $('micProfile').value=['normal','quiet','whisper'].includes(data.voiceInputProfile)?data.voiceInputProfile:'quiet';
- select.onchange=()=>{data.voiceInputSource=micSourceSelected();save();refreshCalibrationInfo();micTestStatus('Kaynak arama ve mesaj testlerinde de kullanılacak.')};
+ select.onchange=()=>{data.voiceInputSource=micSourceSelected();save();refreshCalibrationInfo();micTestStatus('Kaynak yerel arama ve mesaj testlerinde de kullanılacak.')};
  $('micProfile').onchange=()=>{data.voiceInputProfile=$('micProfile').value;save();micTestStatus('Hassasiyet yerel arama ve mesaj komutlarına uygulanacak.')};
  $('micEngine').onchange=()=>{syncMicTestUI();micTestStatus('Test hazır')};
  action('micTestStart',()=>startMicDiagnostic());action('micTestStop',()=>stopMicDiagnostic());
