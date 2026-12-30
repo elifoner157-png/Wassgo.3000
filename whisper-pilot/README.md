@@ -1,0 +1,7 @@
+# Nova fısıltı pilotu 1.0
+Ayrı Android uygulaması: **com.wassgo.whisperpilot**. WassGo'yu güncellemez, kaldırmaz, Firebase ve ücretli API bağlantısı yoktur. Android mikrofon erişimi gerekir; INTERNET izni yoktur. Yerel spektral örüntü karşılaştırma: bant bazlı ortam profili ve fısıltının spektral değişimi, zamana göre hizalanmış dört kişisel olumlu örnek, beş farklı olumsuz örnek ve yakın komutların reddi. Ses/metin tanıma veya biyometrik kullanıcı doğrulama değildir. Kalibrasyon sırasında konuşmayın. Arka plandaki baskın konuşma yine yanlış eşleşebilir veya gerçek fısıltıyı maskeleyebilir.
+1. Mikrofonu başlat, 1,6 saniye sessiz kal.
+2. Aç, Kapat, Tamam kelimelerinin her birini dört kez kendi doğal fısıltınla öğret. Diğer ses için beş farklı komut olmayan ses/söz kullan.
+3. Yeni örnek testi: her kelimeyi birkaç kez, sessizlik ve diğer sözler ile test et. Bu örnekler modeli değiştirmez. Ardından kesintisiz modda sessizlik, tek komut, arka plan konuşması ile dene. Başka bir kişinin sesi yalnız rızasıyla kullanılsın.
+4. Ekrandaki sayıları ve yanlış eşleşmeleri not et. Başarılı sonuçlar örnekleme koşullarına bağlıdır, garanti değildir. Bitirildiğinde veya arka plana alındığında örnekler silinir.
+Yerel kod testi: `node --test whisper-pilot/engine.test.cjs`. Sentetik dalga testleri gerçek Türkçe fısıltı değildir. APK CI ile Android 35 araçları üzerinden üretilir; doğrudan Android cihaz testi şarttır.
