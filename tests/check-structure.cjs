@@ -22,7 +22,7 @@ test('Native identity and launch guard',()=>{
  assert.equal(JSON.parse(read('capacitor.config.json')).appId,'com.wassgo.mobile');
  assert.ok(read('branding/apply.py').includes('savedInstanceState == null'));
  assert.ok(read('branding/WassGoLaunch.java').includes('shownInProcess'));
- assert.match(read('branding/apply.py'),/g<1>37/);
+ assert.match(read('branding/apply.py'),/g<1>38/);
  assert.equal(JSON.parse(read('google-services.json')).project_info.project_id,'wassgo-3000');
 });
 function setup(){

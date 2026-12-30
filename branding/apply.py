@@ -75,8 +75,8 @@ for path in root.glob('values*/styles.xml'):
     if changed: tree.write(path,encoding='unicode')
 gradle=Path('android/app/build.gradle')
 s=gradle.read_text()
-s=re.sub(r'(?m)^(\s*versionCode\s+)1\b',r'\g<1>37',s)
-s=re.sub(r'(?m)^(\s*versionName\s+)"1\.0"',r'\g<1>"31.3"',s)
+s=re.sub(r'(?m)^(\s*versionCode\s+)1\b',r'\g<1>38',s)
+s=re.sub(r'(?m)^(\s*versionName\s+)"1\.0"',r'\g<1>"31.4"',s)
 gradle.write_text(s)
 
 # Explicit Android package visibility for voice engines and microphone recognition.
@@ -128,3 +128,12 @@ if 'registerPlugin(NovaSpeech.class)' not in code:
 with gradle.open('a') as f:
     f.write("\n\ndependencies {\n    implementation 'com.alphacephei:vosk-android:0.3.75@aar'\n    implementation 'net.java.dev.jna:jna:5.18.1@aar'\n}\n")
 
+
+# V31.4 independent, no-dependency acoustic command lab.
+for name in ('NovaKeywordModel.java','NovaKeywordSegmenter.java','NovaKeywordLab.java'):
+    (activity.parent/name).write_text(Path('branding',name).read_text())
+code=activity.read_text()
+if 'registerPlugin(NovaKeywordLab.class)' not in code:
+    code,n=re.subn(r'(super\.onCreate\([^;]*\);)',r'registerPlugin(NovaKeywordLab.class);\n        \g<1>',code,count=1)
+    if n!=1: raise RuntimeError('Cannot register NovaKeywordLab')
+    activity.write_text(code)

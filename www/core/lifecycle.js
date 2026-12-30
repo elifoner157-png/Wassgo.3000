@@ -49,6 +49,7 @@ function syncLifecycle(){
   resumeVoice=voiceSession&&state.page==='assistant'&&state.user?{uid:state.user.uid}:null;
   captureView();
   if(callDemo)stopCallSpeech(callDemo);
+  if(typeof stopKeywordLab==='function')stopKeywordLab();
   stopMicDiagnostic();
   stopVoice('Görüşme beklemede.');
   window.WassGoMessageDemoLifecycle?.pause();

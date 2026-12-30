@@ -14,7 +14,8 @@ MOCK="""(() => {
  const tts={getSupportedLanguages:async()=>({languages:['tr-TR']}),addListener:async(name,fn)=>{if(name==='wassGoPlaybackStart')playbackListeners.add(fn);return {remove:async()=>playbackListeners.delete(fn)}},speak:async(o)=>{testEvents.spoken.push(o.text);const home=o.text.startsWith("Merhaba! Ben buradayım");if(home)await new Promise(r=>{testEvents.releaseHomeStart=r});testEvents.emitPlayback(o.wassGoSpeechId);if(home)await new Promise(r=>setTimeout(r,800))},stop:async()=>{}};
  const nativeListeners={};testEvents.emitNative=(name,e)=>(nativeListeners[name]||new Set()).forEach(fn=>fn(e));
  const native={prepare:async()=>{},start:async(o)=>{testEvents.capture={...o};return {source:o.source}},stop:async(o)=>{if(!o||o.session===testEvents.capture?.session)testEvents.capture=null},setArmed:async(o)=>{if(o.session===testEvents.capture?.session)testEvents.capture.armed=o.armed},setMode:async(o)=>{if(o.session===testEvents.capture?.session)testEvents.capture.mode=o.mode},addListener:async(name,fn)=>{const set=nativeListeners[name]??=new Set();set.add(fn);return {remove:async()=>set.delete(fn)}}};
- window.Capacitor={Plugins:{FirebaseAuthentication:auth,FirebaseFirestore:db,SpeechRecognition:speech,TextToSpeech:tts,NovaSpeech:native,App:{addListener:async(_,fn)=>{testEvents.app=fn;return {remove:async()=>{}}}}}};
+ const labListeners=new Set();testEvents.emitLab=e=>labListeners.forEach(fn=>fn(e));const lab={start:async o=>{testEvents.lab={...o}},setTarget:async o=>{if(testEvents.lab?.session===o.session)testEvents.lab.target=o.target},stop:async o=>{if(testEvents.lab?.session===o.session)testEvents.lab=null},addListener:async(_,fn)=>{labListeners.add(fn);return {remove:async()=>labListeners.delete(fn)}}};
+ window.Capacitor={Plugins:{NovaKeywordLab:lab,FirebaseAuthentication:auth,FirebaseFirestore:db,SpeechRecognition:speech,TextToSpeech:tts,NovaSpeech:native,App:{addListener:async(_,fn)=>{testEvents.app=fn;return {remove:async()=>{}}}}}};
  if(!localStorage.getItem('wg:'+uid))localStorage.setItem('wg:'+uid,JSON.stringify({name:'Test',notes:['korunacak not'],memory:['korunacak hafıza'],greetOnOpen:false}));
  })();"""
 with sync_playwright() as pw:
@@ -56,8 +57,27 @@ with sync_playwright() as pw:
  assert page.evaluate("!!document.querySelector('#v26-message-host').shadowRoot.querySelector('#fx')")
  page.evaluate("testEvents.app({isActive:false});testEvents.app({isActive:true})")
  assert page.locator('#v26-message-host').count()==1
- # Diagnostics use the same exclusive microphone but never route commands.
+ # Personal acoustic lab remains independent, uses one lease, and never dispatches.
  page.evaluate("v26Exit();render('calls')")
+ page.locator('#keywordStart').click()
+ page.wait_for_function("testEvents.lab && WassGoMic.owner()==='diagnostic'")
+ page.evaluate("()=>testEvents.emitLab({session:testEvents.lab.session,type:'ready'})")
+ page.locator('#keywordAc').click()
+ page.wait_for_function("testEvents.lab.target==='ac'")
+ page.evaluate("()=>testEvents.emitLab({session:testEvents.lab.session,type:'enrolled',label:'ac',count:3,ready:false,accepted:true})")
+ page.locator('#keywordOther').click()
+ page.wait_for_function("testEvents.lab.target==='other'")
+ page.evaluate("()=>testEvents.emitLab({session:testEvents.lab.session,type:'enrolled',label:'other',count:3,ready:true,accepted:true})")
+ page.locator('#keywordTest').click()
+ page.wait_for_function("testEvents.lab.target==='test'")
+ page.evaluate("()=>testEvents.emitLab({session:testEvents.lab.session,type:'prediction',label:'ac',distance:.1,limit:.2})")
+ assert 'Aç' in page.locator('#keywordResult').inner_text()
+ assert page.evaluate("callDemo===null && testEvents.voice===2 && testEvents.sent.length===1")
+ page.evaluate("testEvents.app({isActive:false});testEvents.app({isActive:true})")
+ page.wait_for_function("!testEvents.lab && WassGoMic.owner()===null && keywordLab===null")
+ assert page.locator('#keywordTraining').is_hidden()
+ # Diagnostics use the same exclusive microphone but never route commands.
+ page.evaluate("render('calls')")
  page.locator('#micSource').select_option('recognition')
  page.locator('#micTestStart').click()
  page.wait_for_function("testEvents.capture?.mode==='diagnostic' && WassGoMic.owner()==='diagnostic'")
