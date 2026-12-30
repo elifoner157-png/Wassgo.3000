@@ -68,7 +68,7 @@ public final class NovaWhisperLab extends Plugin {
         String root="nova-whisper-base/";
         OfflineWhisperModelConfig whisper=new OfflineWhisperModelConfig();
         whisper.setEncoder(root+"base-encoder.int8.onnx");whisper.setDecoder(root+"base-decoder.int8.onnx");
-        whisper.setLanguage("tr");whisper.setTask("transcribe");
+        whisper.setLanguage("tr");whisper.setTask("transcribe");whisper.setTailPaddings(3000);
         OfflineModelConfig model=new OfflineModelConfig();
         model.setWhisper(whisper);model.setTokens(root+"base-tokens.txt");model.setNumThreads(2);model.setDebug(false);model.setProvider("cpu");
         OfflineRecognizerConfig config=new OfflineRecognizerConfig();config.setModelConfig(model);

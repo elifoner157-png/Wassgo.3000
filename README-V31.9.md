@@ -7,3 +7,5 @@ The existing single trimmed sample and continuous modes are retained. **Tam örn
 CI exercises actual model inference on synthetic Turkish speech and attenuated copies, not natural whispers. Results are not proof of real-world recognition or accessibility. Model selected for size vs capability balance, not guaranteed improvement.
 
 Package name com.wassgo.mobile, signing workflow and Nova artwork unchanged. Source version 31.9 / versionCode 43. Server configuration from V31.8 retained but not enabled automatically. No Firebase or OpenAI deployment performed.
+
+The pinned Base encoder has a fixed 3000 mel-frame input. Set sherpa tail padding to 3000 frames, capped internally at the 3000-frame model input. This adds internal zero padding, not microphone recording time. The first unpadded CI attempt was rejected rather than publishing an unusable APK.

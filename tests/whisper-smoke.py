@@ -7,7 +7,7 @@ model=Path(sys.argv[1])
 prefix='base' if (model/'base-encoder.int8.onnx').is_file() else 'tiny'
 rec=sherpa_onnx.OfflineRecognizer.from_whisper(
     encoder=str(model/(prefix+'-encoder.int8.onnx')), decoder=str(model/(prefix+'-decoder.int8.onnx')),
-    tokens=str(model/(prefix+'-tokens.txt')), language='tr', task='transcribe', num_threads=2)
+    tokens=str(model/(prefix+'-tokens.txt')), language='tr', task='transcribe', num_threads=2, tail_paddings=3000 if prefix=='base' else 1000)
 out=[]
 with tempfile.TemporaryDirectory() as tmp:
     for phrase in ['Merhaba, nasılsınız?', 'Aramayı aç', 'Mesajı oku', 'Tamam', 'Aç', 'Kapat', 'Oku', 'Aramayı kapat', 'Anladım']:
