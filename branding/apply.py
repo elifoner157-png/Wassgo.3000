@@ -75,8 +75,8 @@ for path in root.glob('values*/styles.xml'):
     if changed: tree.write(path,encoding='unicode')
 gradle=Path('android/app/build.gradle')
 s=gradle.read_text()
-s=re.sub(r'(?m)^(\s*versionCode\s+)1\b',r'\g<1>40',s)
-s=re.sub(r'(?m)^(\s*versionName\s+)"1\.0"',r'\g<1>"31.6"',s)
+s=re.sub(r'(?m)^(\s*versionCode\s+)1\b',r'\g<1>41',s)
+s=re.sub(r'(?m)^(\s*versionName\s+)"1\.0"',r'\g<1>"31.7"',s)
 gradle.write_text(s)
 
 # Explicit Android package visibility for voice engines and microphone recognition.
@@ -137,3 +137,14 @@ if 'registerPlugin(NovaKeywordLab.class)' not in code:
     code,n=re.subn(r'(super\.onCreate\([^;]*\);)',r'registerPlugin(NovaKeywordLab.class);\n        \g<1>',code,count=1)
     if n!=1: raise RuntimeError('Cannot register NovaKeywordLab')
     activity.write_text(code)
+
+# Experimental independent offline Whisper lab, official sherpa-onnx AAR.
+for name in ('NovaWhisperLab.java','NovaWhisperInput.java'):
+    (activity.parent/name).write_text(Path('branding',name).read_text())
+code=activity.read_text()
+if 'registerPlugin(NovaWhisperLab.class)' not in code:
+    code,n=re.subn(r'(super\.onCreate\([^;]*\);)',r'registerPlugin(NovaWhisperLab.class);\n        \g<1>',code,count=1)
+    if n!=1: raise RuntimeError('Cannot register NovaWhisperLab')
+    activity.write_text(code)
+with gradle.open('a') as f:
+    f.write("\n\ndependencies {\n    implementation files('libs/sherpa-onnx-1.12.14.aar')\n    implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.24'\n}\nandroid { androidResources { noCompress += ['onnx'] } }\n")

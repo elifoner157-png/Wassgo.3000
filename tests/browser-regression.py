@@ -15,7 +15,8 @@ MOCK="""(() => {
  const nativeListeners={};testEvents.emitNative=(name,e)=>(nativeListeners[name]||new Set()).forEach(fn=>fn(e));
  const native={prepare:async()=>{},start:async(o)=>{testEvents.capture={...o};return {source:o.source}},stop:async(o)=>{if(!o||o.session===testEvents.capture?.session)testEvents.capture=null},setArmed:async(o)=>{if(o.session===testEvents.capture?.session)testEvents.capture.armed=o.armed},setMode:async(o)=>{if(o.session===testEvents.capture?.session)testEvents.capture.mode=o.mode},addListener:async(name,fn)=>{const set=nativeListeners[name]??=new Set();set.add(fn);return {remove:async()=>set.delete(fn)}}};
  const labListeners=new Set();testEvents.emitLab=e=>labListeners.forEach(fn=>fn(e));const lab={start:async o=>{testEvents.lab={...o}},setTarget:async o=>{if(testEvents.lab?.session===o.session)testEvents.lab.target=o.target},stop:async o=>{if(testEvents.lab?.session===o.session)testEvents.lab=null},addListener:async(_,fn)=>{labListeners.add(fn);return {remove:async()=>labListeners.delete(fn)}}};
- window.Capacitor={Plugins:{NovaKeywordLab:lab,FirebaseAuthentication:auth,FirebaseFirestore:db,SpeechRecognition:speech,TextToSpeech:tts,NovaSpeech:native,App:{addListener:async(_,fn)=>{testEvents.app=fn;return {remove:async()=>{}}}}}};
+ const whisperListeners=new Set();testEvents.emitWhisper=e=>whisperListeners.forEach(fn=>fn(e));const whisper={start:async o=>{testEvents.whisper={...o}},mode:async o=>{if(testEvents.whisper?.session===o.session)testEvents.whisper.mode=o.mode},stop:async o=>{if(testEvents.whisper?.session===o.session)testEvents.whisper=null},addListener:async(_,fn)=>{whisperListeners.add(fn);return {remove:async()=>whisperListeners.delete(fn)}}};
+ window.Capacitor={Plugins:{NovaWhisperLab:whisper,NovaKeywordLab:lab,FirebaseAuthentication:auth,FirebaseFirestore:db,SpeechRecognition:speech,TextToSpeech:tts,NovaSpeech:native,App:{addListener:async(_,fn)=>{testEvents.app=fn;return {remove:async()=>{}}}}}};
  if(!localStorage.getItem('wg:'+uid))localStorage.setItem('wg:'+uid,JSON.stringify({name:'Test',notes:['korunacak not'],memory:['korunacak hafıza'],greetOnOpen:false}));
  })();"""
 with sync_playwright() as pw:
@@ -57,8 +58,25 @@ with sync_playwright() as pw:
  assert page.evaluate("!!document.querySelector('#v26-message-host').shadowRoot.querySelector('#fx')")
  page.evaluate("testEvents.app({isActive:false});testEvents.app({isActive:true})")
  assert page.locator('#v26-message-host').count()==1
- # Personal acoustic lab remains independent, uses one lease, and never dispatches.
+ # Whisper experiment is isolated from all call/message actions.
  page.evaluate("v26Exit();render('calls')")
+ page.locator('#whisperStart').click()
+ page.wait_for_function("testEvents.whisper && WassGoMic.owner()==='diagnostic'")
+ page.evaluate("()=>testEvents.emitWhisper({session:testEvents.whisper.session,type:'ready'})")
+ page.locator('#whisperOnce').click()
+ page.wait_for_function("testEvents.whisper.mode==='once' && !whisperLab.changing")
+ page.evaluate("()=>testEvents.emitWhisper({session:testEvents.whisper.session,type:'onceResult',text:'aramayı aç',latencyMs:1000,gain:4,inputDb:-42})")
+ assert page.locator('#whisperText').inner_text()=='aramayı aç'
+ assert 'Komut eşleşti' in page.locator('#whisperDecision').inner_text()
+ assert page.evaluate("callDemo===null && testEvents.sent.length===1 && testEvents.voice===2")
+ page.locator('#whisperContinuous').click()
+ page.wait_for_function("testEvents.whisper.mode==='continuous' && !whisperLab.changing")
+ page.evaluate("()=>testEvents.emitWhisper({session:testEvents.whisper.session,type:'result',text:'tamam'})")
+ assert 'eşleşmedi' in page.locator('#whisperDecision').inner_text()
+ page.evaluate("testEvents.app({isActive:false});testEvents.app({isActive:true})")
+ page.wait_for_function("!testEvents.whisper && WassGoMic.owner()===null")
+ # Personal acoustic lab remains independent, uses one lease, and never dispatches.
+ page.evaluate("render('calls')")
  page.locator('#keywordStart').click()
  page.wait_for_function("testEvents.lab && WassGoMic.owner()==='diagnostic'")
  page.evaluate("()=>testEvents.emitLab({session:testEvents.lab.session,type:'ready'})")

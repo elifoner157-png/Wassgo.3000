@@ -3,7 +3,7 @@ name: WassGo Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/wassgo-v30-modular, feature/wassgo-v30-1-core, feature/wassgo-v30-2-home-greeting, feature/wassgo-v30-3-voice-sync, feature/wassgo-v31-voice-input, feature/wassgo-v31-1-safe-voice, feature/wassgo-v31-2-calibration, feature/wassgo-v31-3-command-engine, feature/wassgo-v31-4-personal-voice-lab, feature/wassgo-v31-5-fixed-enrollment, feature/wassgo-v31-6-acoustic-separation]
+    branches: [main, feature/wassgo-v30-modular, feature/wassgo-v30-1-core, feature/wassgo-v30-2-home-greeting, feature/wassgo-v30-3-voice-sync, feature/wassgo-v31-voice-input, feature/wassgo-v31-1-safe-voice, feature/wassgo-v31-2-calibration, feature/wassgo-v31-3-command-engine, feature/wassgo-v31-4-personal-voice-lab, feature/wassgo-v31-5-fixed-enrollment, feature/wassgo-v31-6-acoustic-separation, feature/wassgo-v31-7-whisper-lab]
 
 jobs:
   build:
@@ -38,6 +38,12 @@ jobs:
           javac -d "$RUNNER_TEMP/wassgo-keyword-tests" branding/NovaKeywordModel.java branding/NovaKeywordSegmenter.java branding/NovaKeywordSample.java tests/NovaKeywordTest.java
           java -cp "$RUNNER_TEMP/wassgo-keyword-tests" com.wassgo.mobile.NovaKeywordTest
         if: ${{ hashFiles('tests/NovaKeywordTest.java') != '' }}
+
+      - name: Check Whisper audio processing
+        run: |
+          mkdir -p "$RUNNER_TEMP/wassgo-whisper-tests"
+          javac -d "$RUNNER_TEMP/wassgo-whisper-tests" branding/NovaWhisperInput.java tests/NovaWhisperInputTest.java
+          java -cp "$RUNNER_TEMP/wassgo-whisper-tests" com.wassgo.mobile.NovaWhisperInputTest
 
       - name: Install Android SDK
         run: |
@@ -78,6 +84,17 @@ jobs:
           mkdir -p android/app/src/main/assets
           mv "$RUNNER_TEMP/nova-model/vosk-model-small-tr-0.3" android/app/src/main/assets/nova-tr-0.3
 
+      - name: Bundle pinned Whisper Tiny model and Android runtime
+        run: bash branding/bundle_whisper.sh
+
+      - name: Check Whisper Turkish offline model (synthetic speech smoke)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq espeak-ng
+          python3 -m venv "$RUNNER_TEMP/whisper-smoke"
+          "$RUNNER_TEMP/whisper-smoke/bin/pip" install 'sherpa-onnx==1.12.14' 'numpy==2.2.6'
+          "$RUNNER_TEMP/whisper-smoke/bin/python" tests/whisper-smoke.py android/app/src/main/assets/nova-whisper-tiny
+
       - name: Build APK
         run: |
           cd android
@@ -115,7 +132,7 @@ jobs:
 
 
   browser-regression:
-    if: github.ref == 'refs/heads/feature/wassgo-v30-1-core' || github.ref == 'refs/heads/feature/wassgo-v30-2-home-greeting' || github.ref == 'refs/heads/feature/wassgo-v30-3-voice-sync' || github.ref == 'refs/heads/feature/wassgo-v31-voice-input' || github.ref == 'refs/heads/feature/wassgo-v31-1-safe-voice' || github.ref == 'refs/heads/feature/wassgo-v31-2-calibration' || github.ref == 'refs/heads/feature/wassgo-v31-3-command-engine' || github.ref == 'refs/heads/feature/wassgo-v31-4-personal-voice-lab' || github.ref == 'refs/heads/feature/wassgo-v31-5-fixed-enrollment' || github.ref == 'refs/heads/feature/wassgo-v31-6-acoustic-separation'
+    if: github.ref == 'refs/heads/feature/wassgo-v30-1-core' || github.ref == 'refs/heads/feature/wassgo-v30-2-home-greeting' || github.ref == 'refs/heads/feature/wassgo-v30-3-voice-sync' || github.ref == 'refs/heads/feature/wassgo-v31-voice-input' || github.ref == 'refs/heads/feature/wassgo-v31-1-safe-voice' || github.ref == 'refs/heads/feature/wassgo-v31-2-calibration' || github.ref == 'refs/heads/feature/wassgo-v31-3-command-engine' || github.ref == 'refs/heads/feature/wassgo-v31-4-personal-voice-lab' || github.ref == 'refs/heads/feature/wassgo-v31-5-fixed-enrollment' || github.ref == 'refs/heads/feature/wassgo-v31-6-acoustic-separation' || github.ref == 'refs/heads/feature/wassgo-v31-7-whisper-lab'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
